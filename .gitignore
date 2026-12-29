@@ -1,0 +1,10 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Native build products (cpu_probe.c is the source)
+*.exe
+*.o
+*.obj
+*.dll
+*.pdb

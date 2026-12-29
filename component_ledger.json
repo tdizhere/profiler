@@ -1,0 +1,149 @@
+{
+  "counts": {
+    "CIM_STATIC": 5,
+    "NVME": 5,
+    "CPU_RAM": 5,
+    "GPU_PCIE_PROFILE": 5,
+    "GPU_BENCH": 3
+  },
+  "history": [
+    {
+      "component": "CIM_STATIC",
+      "seq": 1,
+      "ts_utc": "2026-12-29T16:40:13Z",
+      "note": "Single batched CIM query for CPU/RAM/OS/NVMe/temp ACL"
+    },
+    {
+      "component": "NVME",
+      "seq": 1,
+      "ts_utc": "2026-12-29T16:40:15Z",
+      "note": "Single 32 MiB FILE_FLAG_NO_BUFFERING + cached + 4K Q1T1 probe"
+    },
+    {
+      "component": "CPU_RAM",
+      "seq": 1,
+      "ts_utc": "2026-12-29T16:40:15Z",
+      "note": "Single cpu_probe.exe run (array=32 MiB)"
+    },
+    {
+      "component": "GPU_PCIE_PROFILE",
+      "seq": 1,
+      "ts_utc": "2026-12-29T16:40:19Z",
+      "note": "Single nvcuda.dll context session for all GPU+PCIe probes"
+    },
+    {
+      "component": "GPU_BENCH",
+      "seq": 1,
+      "ts_utc": "2026-12-29T16:40:49Z",
+      "note": "Single batched Benchmark A (5 trials) + Benchmark B (3 full-path modes)"
+    },
+    {
+      "component": "CIM_STATIC",
+      "seq": 2,
+      "ts_utc": "2026-12-29T16:53:05Z",
+      "note": "v2 full-system static CIM + powercfg + active GPU state"
+    },
+    {
+      "component": "NVME",
+      "seq": 2,
+      "ts_utc": "2026-12-29T16:53:10Z",
+      "note": "v2 32 MiB chunk-cliff + 4K Q1T1 + prealloc cached read"
+    },
+    {
+      "component": "CPU_RAM",
+      "seq": 2,
+      "ts_utc": "2026-12-29T16:53:10Z",
+      "note": "v2 cpu_probe.exe (-O3 -march=native, arr=32 MiB)"
+    },
+    {
+      "component": "GPU_PCIE_PROFILE",
+      "seq": 2,
+      "ts_utc": "2026-12-29T16:53:15Z",
+      "note": "v2 full bare-metal GPU+PCIe+contention CUDA 12.6 session"
+    },
+    {
+      "component": "CIM_STATIC",
+      "seq": 3,
+      "ts_utc": "2026-12-29T16:53:27Z",
+      "note": "v2 full-system static CIM + powercfg + active GPU state"
+    },
+    {
+      "component": "NVME",
+      "seq": 3,
+      "ts_utc": "2026-12-29T16:53:30Z",
+      "note": "v2 32 MiB chunk-cliff + 4K Q1T1 + prealloc cached read"
+    },
+    {
+      "component": "CPU_RAM",
+      "seq": 3,
+      "ts_utc": "2026-12-29T16:53:31Z",
+      "note": "v2 cpu_probe.exe (-O3 -march=native, arr=32 MiB)"
+    },
+    {
+      "component": "GPU_PCIE_PROFILE",
+      "seq": 3,
+      "ts_utc": "2026-12-29T16:53:35Z",
+      "note": "v2 full bare-metal GPU+PCIe+contention CUDA 12.6 session"
+    },
+    {
+      "component": "GPU_BENCH",
+      "seq": 2,
+      "ts_utc": "2026-12-29T16:53:58Z",
+      "note": "Single batched Benchmark A (5 trials) + Benchmark B (3 full-path modes)"
+    },
+    {
+      "component": "CIM_STATIC",
+      "seq": 4,
+      "ts_utc": "2026-12-29T17:05:44Z",
+      "note": "v2 full-system static CIM + powercfg + active GPU state"
+    },
+    {
+      "component": "NVME",
+      "seq": 4,
+      "ts_utc": "2026-12-29T17:05:49Z",
+      "note": "v2 32 MiB chunk-cliff + 4K Q1T1 + prealloc cached read"
+    },
+    {
+      "component": "CPU_RAM",
+      "seq": 4,
+      "ts_utc": "2026-12-29T17:05:49Z",
+      "note": "v2 cpu_probe.exe (-O3 -march=native, arr=32 MiB)"
+    },
+    {
+      "component": "GPU_PCIE_PROFILE",
+      "seq": 4,
+      "ts_utc": "2026-12-29T17:05:52Z",
+      "note": "v2 full bare-metal GPU+PCIe+contention CUDA 12.6 session"
+    },
+    {
+      "component": "CIM_STATIC",
+      "seq": 5,
+      "ts_utc": "2026-12-29T17:06:11Z",
+      "note": "v2 full-system static CIM + powercfg + active GPU state"
+    },
+    {
+      "component": "NVME",
+      "seq": 5,
+      "ts_utc": "2026-12-29T17:06:15Z",
+      "note": "v2 32 MiB chunk-cliff + 4K Q1T1 + prealloc cached read"
+    },
+    {
+      "component": "CPU_RAM",
+      "seq": 5,
+      "ts_utc": "2026-12-29T17:06:15Z",
+      "note": "v2 cpu_probe.exe (-O3 -march=native, arr=32 MiB)"
+    },
+    {
+      "component": "GPU_PCIE_PROFILE",
+      "seq": 5,
+      "ts_utc": "2026-12-29T17:06:18Z",
+      "note": "v2 full bare-metal GPU+PCIe+contention CUDA 12.6 session"
+    },
+    {
+      "component": "GPU_BENCH",
+      "seq": 3,
+      "ts_utc": "2026-12-29T17:06:36Z",
+      "note": "Single batched Benchmark A (5 trials) + Benchmark B (3 full-path modes)"
+    }
+  ]
+}

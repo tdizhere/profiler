@@ -1,0 +1,196 @@
+{
+  "cpu_ref": {
+    "numpy_i32_cast_us": 13000.3,
+    "numpy_fp32_us": 1019.7,
+    "torch_cpu_fp32_us": 1188.2
+  },
+  "identifiability_audit": {
+    "n_trials": 5,
+    "n_params": 3,
+    "df": 2,
+    "rank": 3,
+    "condition_number": 6.374,
+    "logdet_xtx": -0.2408,
+    "vifs": [
+      2.364,
+      2.364
+    ],
+    "leverages": [
+      1.0,
+      0.3333,
+      0.3333,
+      0.3333,
+      1.0
+    ],
+    "max_d_opt_gain": 0.2877,
+    "d_opt_threshold": 0.5,
+    "extra_probe_justified": false,
+    "reason": "rank=3/3, df=2, kappa=6.37, max_VIF=2.36, max_dopt=0.288 (thr=0.5). 5 trials mathematically sufficient.",
+    "spearman_n5_note": "Exact N=5 (120 perms): one adjacent swap gives d^2=2 -> rho=0.900 (two-sided p=0.0833); only rho=1.0 reaches p=0.0167<0.05.",
+    "recommended_extra": []
+  },
+  "peak_gpu_temp_c": 40.0,
+  "bench_a": [
+    {
+      "trial_role": "baseline",
+      "name": "naive_fp32_1tpr",
+      "kind": "fp32_naive",
+      "correct": true,
+      "max_err": 0.0,
+      "num_regs_actual": 22,
+      "local_spill_bytes": 0,
+      "regs_est": 22,
+      "shared_bytes_actual": 0,
+      "actual_occupancy_pct": 100.0,
+      "pred_us": 683.12,
+      "actual_median_us": 649.65,
+      "actual_p10_us": 613.52,
+      "actual_p90_us": 705.32,
+      "err_pct": 5.2,
+      "actual_eff_bw_gbs": 25.85
+    },
+    {
+      "trial_role": "top1",
+      "name": "dp4a_r16_v16_sh_nc_u2",
+      "kind": "dp4a_warp",
+      "correct": true,
+      "max_err": 0,
+      "num_regs_actual": 42,
+      "local_spill_bytes": 0,
+      "regs_est": 42,
+      "shared_bytes_actual": 2048,
+      "actual_occupancy_pct": 100.0,
+      "pred_us": 38.41,
+      "actual_median_us": 39.5,
+      "actual_p10_us": 34.82,
+      "actual_p90_us": 41.29,
+      "err_pct": -2.8,
+      "actual_eff_bw_gbs": 106.43
+    },
+    {
+      "trial_role": "top2",
+      "name": "dp4a_r16_v16_sh_nc_u1",
+      "kind": "dp4a_warp",
+      "correct": true,
+      "max_err": 0,
+      "num_regs_actual": 42,
+      "local_spill_bytes": 0,
+      "regs_est": 40,
+      "shared_bytes_actual": 2048,
+      "actual_occupancy_pct": 100.0,
+      "pred_us": 38.91,
+      "actual_median_us": 53.38,
+      "actual_p10_us": 51.55,
+      "actual_p90_us": 80.6,
+      "err_pct": -27.1,
+      "actual_eff_bw_gbs": 78.77
+    },
+    {
+      "trial_role": "top3",
+      "name": "dp4a_r16_v4_sh_nc_u2",
+      "kind": "dp4a_warp",
+      "correct": true,
+      "max_err": 0,
+      "num_regs_actual": 44,
+      "local_spill_bytes": 0,
+      "regs_est": 38,
+      "shared_bytes_actual": 2048,
+      "actual_occupancy_pct": 100.0,
+      "pred_us": 42.91,
+      "actual_median_us": 57.81,
+      "actual_p10_us": 36.56,
+      "actual_p90_us": 102.03,
+      "err_pct": -25.8,
+      "actual_eff_bw_gbs": 72.73
+    },
+    {
+      "trial_role": "worst_sanity",
+      "name": "dp4a_1tpr_strided",
+      "kind": "dp4a_1tpr",
+      "correct": true,
+      "max_err": 0,
+      "num_regs_actual": 22,
+      "local_spill_bytes": 0,
+      "regs_est": 22,
+      "shared_bytes_actual": 0,
+      "actual_occupancy_pct": 100.0,
+      "pred_us": 179.39,
+      "actual_median_us": 165.2,
+      "actual_p10_us": 163.84,
+      "actual_p90_us": 172.44,
+      "err_pct": 8.6,
+      "actual_eff_bw_gbs": 25.45
+    }
+  ],
+  "bench_a_mape_pct": 13.9,
+  "bench_a_spearman_rho": 1.0,
+  "bench_b": [
+    {
+      "mode": "pageable",
+      "correct": true,
+      "pred": {
+        "mode": "pageable",
+        "w_bytes": 16777216,
+        "best_kernel": "dp4a_r16_v16_sh_nc_u2",
+        "pred_nvme_us": 11189.13,
+        "pred_h2d_us": 7044.74,
+        "pred_kernel_us": 115.67,
+        "pred_d2h_us": 41.68,
+        "pred_total_us": 18391.22
+      },
+      "actual_nvme_us": 7710.7,
+      "actual_h2d_us": 8155.7,
+      "actual_kernel_us": 170.0,
+      "actual_d2h_us": 144.3,
+      "actual_total_us": 16180.7,
+      "total_err_pct": 13.7
+    },
+    {
+      "mode": "pinned",
+      "correct": true,
+      "pred": {
+        "mode": "pinned",
+        "w_bytes": 16777216,
+        "best_kernel": "dp4a_r16_v16_sh_nc_u2",
+        "pred_nvme_us": 11189.13,
+        "pred_h2d_us": 6001.69,
+        "pred_kernel_us": 115.67,
+        "pred_d2h_us": 34.25,
+        "pred_total_us": 17340.75
+      },
+      "actual_nvme_us": 8819.2,
+      "actual_h2d_us": 6967.1,
+      "actual_kernel_us": 488.5,
+      "actual_d2h_us": 176.5,
+      "actual_total_us": 16451.3,
+      "total_err_pct": 5.4
+    },
+    {
+      "mode": "resident_warm",
+      "correct": true,
+      "pred": {
+        "mode": "resident_warm",
+        "w_bytes": 16777216,
+        "best_kernel": "dp4a_r16_v16_sh_nc_u2",
+        "pred_nvme_us": 0.0,
+        "pred_h2d_us": 41.76,
+        "pred_kernel_us": 115.67,
+        "pred_d2h_us": 34.25,
+        "pred_total_us": 191.68
+      },
+      "actual_nvme_us": 0.0,
+      "actual_h2d_us": 239.9,
+      "actual_kernel_us": 244.2,
+      "actual_d2h_us": 129.8,
+      "actual_total_us": 613.9,
+      "total_err_pct": -68.8
+    }
+  ],
+  "ledger_counts": {
+    "CIM_STATIC": 5,
+    "NVME": 5,
+    "CPU_RAM": 5,
+    "GPU_PCIE_PROFILE": 5,
+    "GPU_BENCH": 3
+  }
+}
