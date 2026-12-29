@@ -1,0 +1,6 @@
+﻿Package {
+    name: "hw_atlas_view"
+    version: "0.1.0"
+    entry: "hw_atlas_view.main"
+    ffi: Ffi { symbols: ["hb_ping", "hb_model", "hb_route", "hb_atlas", "hb_verify", "hb_occupancy"] }
+}

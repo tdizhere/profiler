@@ -1,0 +1,644 @@
+// atlas.blood — cost graph maths, shortest paths, JSON serialisers.
+//
+// Model (identical to the generator of hw_ir.json's all_pairs_atlas):
+//   overhead(e)  = max(fixed_us(e), lat_ns(e) / 1000)
+//   cost(e, B)   = overhead(e) + B / (bw_gbs(e) * 1000)        (bw term only when bw exists)
+//   route(s, t, B) = min-cost path over the 12 atlas nodes; ties -> fewer hops.
+//   The pinned H2D/D2H edges are the canonical atlas routes; the pageable
+//   alternates (h2d_pg, d2h_pg) enter only when flags bit 0 is set.
+namespace hw_atlas_view
+
+pub const INF_US: f64 = 1000000000000.0
+pub const EPS: f64 = 0.000000000001
+pub const ATLAS_TOL_US: f64 = 0.0002
+pub const UNREACHED: u32 = 9999u32
+
+pub struct Sp {
+    pub dist: [f64; 12]
+    pub hops: [u32; 12]
+    pub prev_node: [u32; 12]
+    pub prev_edge: [u32; 12]
+}
+
+pub struct Route {
+    pub ok: bool
+    pub found: bool
+    pub hops: u32
+    pub node_i: [u32; 12]
+    pub edge_i: [u32; 12]
+    pub solo_us: f64
+}
+
+pub fn absf(x: f64) -> f64 {
+    if x < 0.0 { -x } else { x }
+}
+
+@inline
+pub fn edge_overhead_us(e: EdgeInfo) -> f64 {
+    let lat_us: f64 = if e.has_lat_ns { e.lat_ns / 1000.0 } else { 0.0 }
+    if e.fixed_us > lat_us { e.fixed_us } else { lat_us }
+}
+
+@inline
+pub fn edge_bw_term_us(e: EdgeInfo, bytes: u64) -> f64 {
+    if e.has_bw { bytes.to_f64() / (e.bw_gbs * 1000.0) } else { 0.0 }
+}
+
+@inline
+pub fn edge_cost_us(e: EdgeInfo, bytes: u64) -> f64 {
+    edge_overhead_us(e) + edge_bw_term_us(e, bytes)
+}
+
+/// O(N^2 + E) Dijkstra from `src` over the 12-node atlas graph.
+pub fn shortest(src: u32, bytes: u64, allow_pg: bool) -> Sp {
+    let dist: [f64; 12] = [INF_US; 12]
+    let hops: [u32; 12] = [UNREACHED; 12]
+    let pnode: [u32; 12] = [UNREACHED; 12]
+    let pedge: [u32; 12] = [UNREACHED; 12]
+    let done: [bool; 12] = [false; 12]
+    if src < 12u32 {
+        dist[src.to_u64()] = 0.0
+        hops[src.to_u64()] = 0u32
+        let round: u64 = 0u64
+        while round < 12u64 {
+            let u: u32 = 999u32
+            let bu: f64 = INF_US
+            let bh: u32 = UNREACHED
+            for i in 0..12u64 {
+                let di: f64 = dist[i]
+                if done[i] == false && di < INF_US * 0.5 {
+                    let better: bool = false
+                    if u == 999u32 {
+                        better = true
+                    } else {
+                        let diff: f64 = di - bu
+                        if diff < -EPS {
+                            better = true
+                        } else if diff > -EPS && diff < EPS && hops[i] < bh {
+                            better = true
+                        }
+                    }
+                    if better {
+                        u = i.to_u32()
+                        bu = di
+                        bh = hops[i]
+                    }
+                }
+            }
+            if u == 999u32 {
+                round = 12u64
+            } else {
+                done[u.to_u64()] = true
+                for ei in 0..EDGE_COUNT {
+                    let e: EdgeInfo = EDGES[ei]
+                    if e.a_src1 > 0u32 && e.a_dst1 > 0u32 && e.a_src1 == u + 1u32 && e.a_dst1 != e.a_src1 {
+                        if allow_pg || !e.is_pageable_alt {
+                            let v: u64 = (e.a_dst1 - 1u32).to_u64()
+                            if done[v] == false {
+                                let w: f64 = edge_cost_us(e, bytes)
+                                let nd: f64 = bu + w
+                                let nh: u32 = bh + 1u32
+                                let dv: f64 = dist[v]
+                                let diff: f64 = nd - dv
+                                if diff < -EPS || (diff > -EPS && diff < EPS && nh < hops[v]) {
+                                    dist[v] = nd
+                                    hops[v] = nh
+                                    pnode[v] = u
+                                    pedge[v] = ei.to_u32()
+                                }
+                            }
+                        }
+                    }
+                }
+                round += 1u64
+            }
+        }
+    }
+    Sp { dist: dist, hops: hops, prev_node: pnode, prev_edge: pedge }
+}
+
+/// Shortest route with path reconstruction (atlas node indices + edge indices).
+pub fn route_solve(src: u32, dst: u32, bytes: u64, allow_pg: bool) -> Route {
+    let ni: [u32; 12] = [0u32; 12]
+    let eis: [u32; 12] = [0u32; 12]
+    if src >= 12u32 || dst >= 12u32 {
+        return Route { ok: false, found: false, hops: 0u32, node_i: ni, edge_i: eis, solo_us: 0.0 }
+    }
+    if src == dst {
+        ni[0] = src
+        return Route { ok: true, found: true, hops: 0u32, node_i: ni, edge_i: eis, solo_us: 0.0 }
+    }
+    let sp = shortest(src, bytes, allow_pg)
+    if sp.hops[dst.to_u64()] >= UNREACHED {
+        return Route { ok: true, found: false, hops: 0u32, node_i: ni, edge_i: eis, solo_us: 0.0 }
+    }
+    let h: u32 = sp.hops[dst.to_u64()]
+    let cur: u32 = dst
+    let k: u32 = h
+    while k > 0u32 {
+        let e_idx: u32 = sp.prev_edge[cur.to_u64()]
+        k -= 1u32
+        eis[k.to_u64()] = e_idx
+        ni[(k + 1u32).to_u64()] = cur
+        cur = sp.prev_node[cur.to_u64()]
+    }
+    ni[0] = src
+    Route { ok: true, found: true, hops: h, node_i: ni, edge_i: eis, solo_us: sp.dist[dst.to_u64()] }
+}
+
+// ── JSON helpers ─────────────────────────────────────────────────────────────
+
+pub fn j_str(mut b: std.bytes.Bytes, s: str) {
+    let d: [u8] = s
+    b.push_byte(34u8)
+    for i in 0..d.len() {
+        let c: u8 = d[i]
+        if c == 34u8 || c == 92u8 {
+            b.push_byte(92u8)
+            b.push_byte(c)
+        } else if c == 10u8 {
+            b.push_byte(92u8)
+            b.push_byte(110u8)
+        } else if c == 13u8 {
+            b.push_byte(92u8)
+            b.push_byte(114u8)
+        } else if c == 9u8 {
+            b.push_byte(92u8)
+            b.push_byte(116u8)
+        } else if c < 32u8 {
+            b.push_byte(32u8)
+        } else {
+            b.push_byte(c)
+        }
+    }
+    b.push_byte(34u8)
+}
+
+pub fn j_f64(mut b: std.bytes.Bytes, v: f64) {
+    b.push_str(std.text.show(v))
+}
+
+pub fn j_opt_f64(mut b: std.bytes.Bytes, v: f64, has: bool) {
+    if has {
+        j_f64(mut b, v)
+    } else {
+        b.push_str("null")
+    }
+}
+
+/// Route query -> JSON (schema in view/ABI.md).
+pub fn route_json(src: u32, dst: u32, bytes: u64, flags: u32, contend_milli: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    let allow_pg: bool = (flags & 1u32) != 0u32
+    if src >= 12u32 || dst >= 12u32 {
+        b.push_str(r#"{"ok":false,"error":"bad_node"}"#)
+        return b
+    }
+    let rt = route_solve(src, dst, bytes, allow_pg)
+    if !rt.found {
+        b.push_str(r#"{"ok":false,"error":"unreachable","src":"#)
+        b.push_u64(src.to_u64())
+        b.push_str(r#","dst":"#)
+        b.push_u64(dst.to_u64())
+        b.push_str(r#","bytes":"#)
+        b.push_u64(bytes)
+        b.push_str(r#","flags":"#)
+        b.push_u64(flags.to_u64())
+        b.push_byte(125u8)
+        return b
+    }
+
+    // per-hop numbers (at most 11 hops)
+    let costs: [f64; 12] = [0.0; 12]
+    let overheads: [f64; 12] = [0.0; 12]
+    let bwterms: [f64; 12] = [0.0; 12]
+    let max_cost: f64 = -1.0
+    let max_i: u64 = 0u64
+    let nsteps: u64 = rt.hops.to_u64()
+    for si in 0..nsteps {
+        let e = EDGES[rt.edge_i[si].to_u64()]
+        let oh: f64 = edge_overhead_us(e)
+        let bt: f64 = edge_bw_term_us(e, bytes)
+        let c: f64 = oh + bt
+        overheads[si] = oh
+        bwterms[si] = bt
+        costs[si] = c
+        if c > max_cost {
+            max_cost = c
+            max_i = si
+        }
+    }
+
+    let solo: f64 = rt.solo_us
+    let total: f64 = solo * contend_milli.to_f64() / 1000.0
+    let eff: f64 = if solo > 0.0 { bytes.to_f64() / (solo * 1000.0) } else { 0.0 }
+    let bn_e = EDGES[rt.edge_i[max_i].to_u64()]
+    let bn_frac: f64 = if nsteps > 0u64 && solo > 0.0 { max_cost / solo } else { 0.0 }
+    let bn_mode: str = if nsteps > 0u64 { bn_e.mode } else { "" }
+    let bn_src: str = if nsteps > 0u64 { bn_e.src } else { "" }
+    let bn_dst: str = if nsteps > 0u64 { bn_e.dst } else { "" }
+
+    // atlas reference comparison (flags == 0 and bytes == one of the 4 stored regimes)
+    let has_ref: bool = false
+    let ref_us: f64 = 0.0
+    if flags == 0u32 {
+        for r in 0..4u64 {
+            if REGIME_BYTES[r] == bytes {
+                let idx: u64 = r * 144u64 + src.to_u64() * 12u64 + dst.to_u64()
+                if ATLAS_HOPS[idx] >= 0i32 {
+                    ref_us = ATLAS_COST[idx]
+                    has_ref = true
+                }
+            }
+        }
+    }
+
+    b.push_str(r#"{"ok":true,"src":"#)
+    b.push_u64(src.to_u64())
+    b.push_str(r#","dst":"#)
+    b.push_u64(dst.to_u64())
+    b.push_str(r#","src_id":"#)
+    j_str(mut b, ATLAS_NODES[src.to_u64()])
+    b.push_str(r#","dst_id":"#)
+    j_str(mut b, ATLAS_NODES[dst.to_u64()])
+    b.push_str(r#","bytes":"#)
+    b.push_u64(bytes)
+    b.push_str(r#","flags":"#)
+    b.push_u64(flags.to_u64())
+    b.push_str(r#","contend_milli":"#)
+    b.push_u64(contend_milli.to_u64())
+    b.push_str(r#","solo_us":"#)
+    j_f64(mut b, solo)
+    b.push_str(r#","total_us":"#)
+    j_f64(mut b, total)
+    b.push_str(r#","eff_gbs":"#)
+    j_f64(mut b, eff)
+    b.push_str(r#","hops":"#)
+    b.push_u64(nsteps)
+    b.push_str(r#","path":["#)
+    for ni in 0..nsteps + 1u64 {
+        if ni > 0u64 { b.push_byte(44u8) }
+        j_str(mut b, ATLAS_NODES[rt.node_i[ni].to_u64()])
+    }
+    b.push_str(r#"],"bottleneck":"#)
+    j_str(mut b, bn_mode)
+    b.push_str(r#","bottleneck_src":"#)
+    j_str(mut b, bn_src)
+    b.push_str(r#","bottleneck_dst":"#)
+    j_str(mut b, bn_dst)
+    b.push_str(r#","bottleneck_frac":"#)
+    j_f64(mut b, bn_frac)
+    b.push_str(r#","atlas_ref_us":"#)
+    j_opt_f64(mut b, ref_us, has_ref)
+    b.push_str(r#","atlas_delta_us":"#)
+    j_opt_f64(mut b, solo - ref_us, has_ref)
+    b.push_str(r#","steps":["#)
+    for si in 0..nsteps {
+        let e = EDGES[rt.edge_i[si].to_u64()]
+        if si > 0u64 { b.push_byte(44u8) }
+        b.push_str(r#"{"src":"#)
+        j_str(mut b, e.src)
+        b.push_str(r#","dst":"#)
+        j_str(mut b, e.dst)
+        b.push_str(r#","mode":"#)
+        j_str(mut b, e.mode)
+        b.push_str(r#","fixed_us":"#)
+        j_f64(mut b, e.fixed_us)
+        b.push_str(r#","lat_ns":"#)
+        j_opt_f64(mut b, e.lat_ns, e.has_lat_ns)
+        b.push_str(r#","bw_gbs":"#)
+        j_opt_f64(mut b, e.bw_gbs, e.has_bw)
+        b.push_str(r#","overhead_us":"#)
+        j_f64(mut b, overheads[si])
+        b.push_str(r#","bw_term_us":"#)
+        j_f64(mut b, bwterms[si])
+        b.push_str(r#","cost_us":"#)
+        j_f64(mut b, costs[si])
+        b.push_str(r#","note":"#)
+        j_str(mut b, e.note)
+        b.push_byte(125u8)
+    }
+    b.push_str("]}")
+    b
+}
+
+/// All-pairs 12x12 matrix at payload `bytes`.
+pub fn atlas_json(bytes: u64, flags: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    let allow_pg: bool = (flags & 1u32) != 0u32
+    b.push_str(r#"{"nodes":["#)
+    for i in 0..12u64 {
+        if i > 0u64 { b.push_byte(44u8) }
+        j_str(mut b, ATLAS_NODES[i])
+    }
+    b.push_str(r#"],"bytes":"#)
+    b.push_u64(bytes)
+    b.push_str(r#","flags":"#)
+    b.push_u64(flags.to_u64())
+    b.push_str(r#","cost_us":["#)
+    for s in 0..12u64 {
+        if s > 0u64 { b.push_byte(44u8) }
+        let sp = shortest(s.to_u32(), bytes, allow_pg)
+        b.push_byte(91u8)
+        for t in 0..12u64 {
+            if t > 0u64 { b.push_byte(44u8) }
+            if sp.hops[t] >= UNREACHED {
+                b.push_str("null")
+            } else {
+                j_f64(mut b, sp.dist[t])
+            }
+        }
+        b.push_byte(93u8)
+    }
+    b.push_str(r#"],"hops":["#)
+    for s in 0..12u64 {
+        if s > 0u64 { b.push_byte(44u8) }
+        let sp = shortest(s.to_u32(), bytes, allow_pg)
+        b.push_byte(91u8)
+        for t in 0..12u64 {
+            if t > 0u64 { b.push_byte(44u8) }
+            if sp.hops[t] >= UNREACHED {
+                b.push_str("-1")
+            } else {
+                b.push_u64(sp.hops[t].to_u64())
+            }
+        }
+        b.push_byte(93u8)
+    }
+    b.push_str("]}")
+    b
+}
+
+/// Recompute all 4 regimes and compare against the embedded all_pairs_atlas reference.
+pub fn verify_json() -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    let total_matched: u64 = 0u64
+    let total_cost_bad: u64 = 0u64
+    let total_hop_bad: u64 = 0u64
+    let total_ref_cells: u64 = 0u64
+    let total_extra: u64 = 0u64
+    let global_max: f64 = 0.0
+
+    // per-regime result rows (regime 0..3)
+    let r_ref: [u64; 4] = [0u64; 4]
+    let r_matched: [u64; 4] = [0u64; 4]
+    let r_cost_bad: [u64; 4] = [0u64; 4]
+    let r_hop_bad: [u64; 4] = [0u64; 4]
+    let r_extra: [u64; 4] = [0u64; 4]
+    let r_max: [f64; 4] = [0.0; 4]
+
+    for r in 0..4u64 {
+        let bytes: u64 = REGIME_BYTES[r]
+        let mut_ref: u64 = 0u64
+        let mut_matched: u64 = 0u64
+        let mut_cost_bad: u64 = 0u64
+        let mut_hop_bad: u64 = 0u64
+        let mut_extra: u64 = 0u64
+        let mut_max: f64 = 0.0
+        for s in 0..12u64 {
+            let sp = shortest(s.to_u32(), bytes, false)
+            for t in 0..12u64 {
+                let idx: u64 = r * 144u64 + s * 12u64 + t
+                let ref_h: i32 = ATLAS_HOPS[idx]
+                let reach: bool = sp.hops[t] < UNREACHED
+                if ref_h < 0i32 {
+                    if reach {
+                        mut_extra += 1u64
+                    }
+                } else {
+                    mut_ref += 1u64
+                    if !reach {
+                        mut_cost_bad += 1u64
+                        mut_max = INF_US
+                    } else {
+                        let err: f64 = absf(sp.dist[t] - ATLAS_COST[idx])
+                        if err > mut_max { mut_max = err }
+                        let cost_ok: bool = err <= ATLAS_TOL_US
+                        let hop_ok: bool = sp.hops[t] == ref_h.to_u32()
+                        if cost_ok && hop_ok {
+                            mut_matched += 1u64
+                        }
+                        if !cost_ok { mut_cost_bad += 1u64 }
+                        if !hop_ok { mut_hop_bad += 1u64 }
+                    }
+                }
+            }
+        }
+        r_ref[r] = mut_ref
+        r_matched[r] = mut_matched
+        r_cost_bad[r] = mut_cost_bad
+        r_hop_bad[r] = mut_hop_bad
+        r_extra[r] = mut_extra
+        r_max[r] = mut_max
+        total_ref_cells += mut_ref
+        total_matched += mut_matched
+        total_cost_bad += mut_cost_bad
+        total_hop_bad += mut_hop_bad
+        total_extra += mut_extra
+        if mut_max > global_max { global_max = mut_max }
+    }
+
+    let mismatches: u64 = total_cost_bad + total_hop_bad + total_extra
+    let ok: bool = mismatches == 0u64
+
+    b.push_str(r#"{"ok":"#)
+    b.push_str(if ok { "true" } else { "false" })
+    b.push_str(r#","tol_us":"#)
+    j_f64(mut b, ATLAS_TOL_US)
+    b.push_str(r#","regimes":4,"total_cells":576,"reference_cells":"#)
+    b.push_u64(total_ref_cells)
+    b.push_str(r#","matched":"#)
+    b.push_u64(total_matched)
+    b.push_str(r#","mismatches":"#)
+    b.push_u64(mismatches)
+    b.push_str(r#","max_abs_err_us":"#)
+    j_f64(mut b, global_max)
+    b.push_str(r#","hop_mismatches":"#)
+    b.push_u64(total_hop_bad)
+    b.push_str(r#","cost_mismatches":"#)
+    b.push_u64(total_cost_bad)
+    b.push_str(r#","extra_reachable":"#)
+    b.push_u64(total_extra)
+    b.push_str(r#","per_regime":["#)
+    for r in 0..4u64 {
+        if r > 0u64 { b.push_byte(44u8) }
+        let r_ok: bool = r_cost_bad[r] == 0u64 && r_hop_bad[r] == 0u64 && r_extra[r] == 0u64
+        b.push_str(r#"{"label":"#)
+        j_str(mut b, REGIME_LABELS[r])
+        b.push_str(r#","bytes":"#)
+        b.push_u64(REGIME_BYTES[r])
+        b.push_str(r#","reference_cells":"#)
+        b.push_u64(r_ref[r])
+        b.push_str(r#","matched":"#)
+        b.push_u64(r_matched[r])
+        b.push_str(r#","mismatches":"#)
+        b.push_u64(r_cost_bad[r] + r_hop_bad[r] + r_extra[r])
+        b.push_str(r#","max_abs_err_us":"#)
+        j_f64(mut b, r_max[r])
+        b.push_str(r#","hop_mismatches":"#)
+        b.push_u64(r_hop_bad[r])
+        b.push_str(r#","ok":"#)
+        b.push_str(if r_ok { "true" } else { "false" })
+        b.push_byte(125u8)
+    }
+    b.push_str("]}")
+    b
+}
+
+pub fn min_u64(a: u64, c: u64) -> u64 {
+    if a < c { a } else { c }
+}
+
+/// Occupancy calculator from the EQ laws in hw_ir.md.
+pub fn occupancy_json(regs: u32, warps: u32, smem_blk: u32, smem_sm: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    let r: u64 = regs.to_u64()
+    let w: u64 = warps.to_u64()
+    let sb: u64 = smem_blk.to_u64()
+    let ss: u64 = smem_sm.to_u64()
+
+    let rw: u64 = ((32u64 * r + 255u64) / 256u64) * 256u64
+    let wa: u64 = ((w + 3u64) / 4u64) * 4u64
+    let by_blocks: u64 = 16u64
+    let by_warps: u64 = if wa > 0u64 { 32u64 / wa } else { 0u64 }
+    let by_regs: u64 = if wa > 0u64 && rw > 0u64 { 65536u64 / (wa * rw) } else { 0u64 }
+    let by_smem: u64 = if sb == 0u64 { 16u64 } else { ss / sb }
+
+    let mut_blk: u64 = 16u64
+    mut_blk = min_u64(mut_blk, by_warps)
+    mut_blk = min_u64(mut_blk, by_regs)
+    mut_blk = min_u64(mut_blk, by_smem)
+    let blk: u64 = mut_blk
+    let warps_sm: u64 = blk * wa
+    let threads_sm: u64 = blk * w * 32u64
+    let occ: f64 = (warps_sm.to_f64() / 32.0) * 100.0
+
+    b.push_str(r#"{"ok":true,"regs":"#)
+    b.push_u64(r)
+    b.push_str(r#","warps":"#)
+    b.push_u64(w)
+    b.push_str(r#","smem_blk":"#)
+    b.push_u64(sb)
+    b.push_str(r#","smem_sm":"#)
+    b.push_u64(ss)
+    b.push_str(r#","Rw":"#)
+    b.push_u64(rw)
+    b.push_str(r#","Wa":"#)
+    b.push_u64(wa)
+    b.push_str(r#","by_blocks":"#)
+    b.push_u64(by_blocks)
+    b.push_str(r#","by_warps":"#)
+    b.push_u64(by_warps)
+    b.push_str(r#","by_regs":"#)
+    b.push_u64(by_regs)
+    b.push_str(r#","by_smem":"#)
+    b.push_u64(by_smem)
+    b.push_str(r#","blk_sm":"#)
+    b.push_u64(blk)
+    b.push_str(r#","warps_sm":"#)
+    b.push_u64(warps_sm)
+    b.push_str(r#","threads_sm":"#)
+    b.push_u64(threads_sm)
+    b.push_str(r#","occupancy_pct":"#)
+    j_f64(mut b, occ)
+    b.push_byte(125u8)
+    b
+}
+
+// ── VM tests (blood test --engine vm) ────────────────────────────────────────
+
+test "edge cost matches atlas values" {
+    let e = EDGES[0] // nvme -> ram direct_1m
+    assert e.mode == "direct_1m"
+    let c16 = edge_cost_us(e, 16777216u64)
+    assert c16 > 11189.11 && c16 < 11189.16
+    let c1m = edge_cost_us(e, 1048576u64)
+    assert c1m > 800.33 && c1m < 800.34
+}
+
+test "route ram->vram 16MiB equals atlas" {
+    // node 1 = ram, node 6 = vram
+    let rt = route_solve(1u32, 6u32, 16777216u64, false)
+    assert rt.ok && rt.found
+    assert rt.hops == 1u32
+    assert rt.solo_us > 5988.43 && rt.solo_us < 5988.44
+}
+
+test "route nvme->gpu_reg 16MiB is 5 hops" {
+    // node 0 = nvme, node 11 = gpu_reg
+    let rt = route_solve(0u32, 11u32, 16777216u64, false)
+    assert rt.ok && rt.found
+    assert rt.hops == 5u32
+    assert rt.solo_us > 17363.28 && rt.solo_us < 17363.29
+}
+
+test "pageable alternates only with flag" {
+    let a = route_solve(1u32, 6u32, 64u64, false) // 28.5227 pinned
+    let b = route_solve(1u32, 6u32, 64u64, true) // 23.2267 pageable
+    assert a.solo_us > 28.52 && a.solo_us < 28.53
+    assert b.solo_us > 23.22 && b.solo_us < 23.23
+}
+
+test "verify JSON reports zero mismatches" {
+    let v = verify_json()
+    let s = v.to_str_ascii() ?? ""
+    assert std.text.contains(s, r#""ok":true"#)
+    assert std.text.contains(s, r#""mismatches":0"#)
+    assert std.text.contains(s, r#""hop_mismatches":0"#)
+}
+
+test "occupancy formula" {
+    let o = occupancy_json(24u32, 4u32, 0u32, 49152u32)
+    let s = o.to_str_ascii() ?? ""
+    assert std.text.contains(s, r#""Rw":768"#)
+    assert std.text.contains(s, r#""Wa":4"#)
+    assert std.text.contains(s, r#""by_warps":8"#)
+    assert std.text.contains(s, r#""by_regs":21"#)
+    assert std.text.contains(s, r#""blk_sm":8"#)
+    assert std.text.contains(s, r#""warps_sm":32"#)
+}
+
+test "occupancy guards yield zero blocks" {
+    let a = occupancy_json(0u32, 4u32, 0u32, 49152u32).to_str_ascii() ?? ""
+    assert std.text.contains(a, r#""blk_sm":0"#)
+    assert std.text.contains(a, r#""occupancy_pct":0.0"#)
+    let b = occupancy_json(24u32, 4u32, 65536u32, 49152u32).to_str_ascii() ?? ""
+    assert std.text.contains(b, r#""blk_sm":0"#)
+    let c = occupancy_json(80u32, 8u32, 0u32, 49152u32).to_str_ascii() ?? ""
+    assert std.text.contains(c, r#""Rw":2560"#)
+    assert std.text.contains(c, r#""Wa":8"#)
+    assert std.text.contains(c, r#""by_regs":3"#)
+    assert std.text.contains(c, r#""blk_sm":3"#)
+    assert std.text.contains(c, r#""warps_sm":24"#)
+    assert std.text.contains(c, r#""threads_sm":768"#)
+    assert std.text.contains(c, r#""occupancy_pct":75.0"#)
+}
+
+test "route JSON: self, bad node, unreachable and pageable reference" {
+    let same = route_json(5u32, 5u32, 64u64, 0u32, 1000u32).to_str_ascii() ?? ""
+    assert std.text.contains(same, r#""solo_us":0.0"#)
+    assert std.text.contains(same, r#""hops":0"#)
+    assert std.text.contains(same, r#""atlas_ref_us":0.0"#)
+    assert std.text.contains(same, r#""bottleneck":"""#)
+    let bad = route_json(99u32, 1u32, 64u64, 0u32, 1000u32).to_str_ascii() ?? ""
+    assert std.text.contains(bad, r#""error":"bad_node""#)
+    let unreach = route_json(8u32, 9u32, 64u64, 0u32, 1000u32).to_str_ascii() ?? ""
+    assert std.text.contains(unreach, r#""error":"unreachable""#)
+    let pg = route_json(1u32, 6u32, 64u64, 1u32, 1000u32).to_str_ascii() ?? ""
+    assert std.text.contains(pg, r#""solo_us":23.22673350041771"#)
+    assert std.text.contains(pg, r#""atlas_ref_us":null"#)
+    let scaled = route_json(1u32, 6u32, 64u64, 0u32, 1131u32).to_str_ascii() ?? ""
+    assert std.text.contains(scaled, r#""total_us":32.2592"#)
+    assert std.text.contains(scaled, r#""contend_milli":1131"#)
+    assert std.text.contains(scaled, r#""atlas_ref_us":28.5227"#)
+}
+
+test "atlas JSON 16MiB spot values" {
+    let a = atlas_json(16777216u64, 0u32).to_str_ascii() ?? ""
+    assert std.text.contains(a, r#""bytes":16777216"#)
+    // nvme -> gpu_reg 16MiB
+    assert std.text.contains(a, "17363.284730429667")
+    // unreachable cell (gpu_smem -> gpu_l1 = row 9, col 8) encoded as null / -1
+    assert std.text.contains(a, "null")
+}
+

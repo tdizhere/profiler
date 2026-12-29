@@ -1,0 +1,82 @@
+// main.blood — WebAssembly ABI for the HW-IR Atlas view.
+//
+// Every export writes UTF-8 JSON into a caller-provided buffer (allocated with
+// blood_alloc) and returns the byte count, or 0 when the buffer is too small.
+// All hardware numbers come from ir_data.blood (generated from hw_ir.json);
+// all route costs are computed live from the measured edge model in atlas.blood.
+namespace hw_atlas_view
+
+pub fn main() {}
+
+/// Copy `bytes` into `out` when it fits; return the number of bytes written.
+fn write_bytes(mut out: [u8], bytes: std.bytes.Bytes) -> u64 {
+    let n: u64 = bytes.len()
+    if n > out.len() {
+        return 0u64
+    }
+    let src: [u8] = bytes.view_of()
+    for i in 0..n {
+        out[i] = src[i]
+    }
+    n
+}
+
+/// Identity probe: returns the ASCII tag "HBIR" (0x48424952).
+@export("hb_ping")
+pub fn hb_ping() -> u32 {
+    0x48424952u32
+}
+
+/// Copy the embedded hw_ir.json text verbatim into `out`.
+@export("hb_model")
+pub fn hb_model(mut out: [u8]) -> u64 {
+    let n: u64 = RAW_JSON_LEN
+    let src: [u8] = RAW_JSON
+    if n > out.len() {
+        return 0u64
+    }
+    for i in 0..n {
+        out[i] = src[i]
+    }
+    n
+}
+
+/// Shortest-cost route between two atlas nodes for `bytes` payload bytes.
+@export("hb_route")
+pub fn hb_route(src: u32, dst: u32, bytes: u64, flags: u32, contend_milli: u32, mut out: [u8]) -> u64 {
+    let b = route_json(src, dst, bytes, flags, contend_milli)
+    write_bytes(mut out, b)
+}
+
+/// All-pairs cost + hop matrix at payload `bytes`.
+@export("hb_atlas")
+pub fn hb_atlas(bytes: u64, flags: u32, mut out: [u8]) -> u64 {
+    let b = atlas_json(bytes, flags)
+    write_bytes(mut out, b)
+}
+
+/// Recompute all four reference regimes and diff against the stored atlas.
+@export("hb_verify")
+pub fn hb_verify(mut out: [u8]) -> u64 {
+    let b = verify_json()
+    write_bytes(mut out, b)
+}
+
+/// Occupancy calculator (Rw / Wa / block limits from the EQ laws).
+@export("hb_occupancy")
+pub fn hb_occupancy(regs: u32, warps: u32, smem_blk: u32, smem_sm: u32, mut out: [u8]) -> u64 {
+    let b = occupancy_json(regs, warps, smem_blk, smem_sm)
+    write_bytes(mut out, b)
+}
+
+test "ping tag" {
+    assert hb_ping() == 0x48424952u32
+}
+
+test "write_bytes refuses small buffer" {
+    let buf: [u8; 4] = [0u8; 4]
+    let m = buf
+    let src = std.bytes.Bytes.new()
+    src.push_str("hello")
+    assert write_bytes(mut m, src) == 0u64
+}
