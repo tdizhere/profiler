@@ -1,0 +1,893 @@
+{
+  "schema": "hw_atlas_view_profile_v1",
+  "generated_at": "2026-12-29T18:55:29.453Z",
+  "host": {
+    "node": "v20.11.0",
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "cpu_count": 8,
+    "total_mem_bytes": 8362713088
+  },
+  "wasm": {
+    "path": "build/hw_atlas_view.wasm",
+    "bytes": 140482,
+    "gzip9_bytes": 51093,
+    "brotli11_bytes": 41188,
+    "base64_chars": 187312,
+    "embed_js_bytes": 187421,
+    "sha256": "0d85d2a5ba395544d84dfe90890e1f10fb68159f5fda9c4312e8e852facfff32",
+    "imports": []
+  },
+  "correctness": {
+    "ok": true,
+    "checks": [
+      {
+        "id": "exports",
+        "title": "wasm exports (and instantiation)",
+        "pass": true,
+        "evidence": "11 exports: __blood_last_trap_ptr, __wasm_call_ctors, blood_alloc, blood_free, hb_atlas, hb_model, hb_occupancy, hb_ping, hb_route, hb_verify, memory"
+      },
+      {
+        "id": "ping",
+        "title": "`hb_ping() === 0x48424952`",
+        "pass": true,
+        "evidence": "0x48424952 (1212303698) == 0x48424952"
+      },
+      {
+        "id": "model",
+        "title": "`hb_model` returns the exact embedded `hw_ir.json`",
+        "pass": true,
+        "evidence": "n=24769 B == 24769 B file size · byte-for-byte identical (sha256 c6386dc1859dee97…) · parsed JSON deep-equals ../hw_ir.json · small buffer (8 B) → 0"
+      },
+      {
+        "id": "verify",
+        "title": "`hb_verify` recomputes all 4 reference regimes",
+        "pass": true,
+        "evidence": "192/192 reference cells matched (of 576 cells, 4 regimes) · mismatches 0 · hop mismatches 0 · max |Δ| 4.98e-5 µs ≤ 0.0002 µs tol"
+      },
+      {
+        "id": "route_atlas",
+        "title": "`hb_route` (flags=0) reproduces the stored 4×12×12 atlas",
+        "pass": true,
+        "evidence": "576 calls = 144 reachable + 48 diagonal + 384 unreachable · max |Δ| 0.000050 µs < 1e-3 (worst: 16MiB ram→cpu_l1d, solo 1792.6108 vs ref 1792.6108) · cost mismatch 0 · hop mismatch 0 · shape 0 · atlas_ref 0 · atlas_delta 0 · eff_gbs 0 · unreachable 0"
+      },
+      {
+        "id": "atlas_matrix",
+        "title": "`hb_atlas` live 12×12 matrices match the stored atlas",
+        "pass": true,
+        "evidence": "4 regimes × 144 cells = 576 cells · max |Δ| 0.000050 µs < 1e-3 · cost mismatch 0 · hop mismatch 0 · shape 0 · flags=1 64B ram→vram = 23.2267 µs (expected 23.2267 µs, h2d_pg)"
+      },
+      {
+        "id": "route_flags1_pageable",
+        "title": "`hb_route` flags=1 allows pageable alternates (vs independent oracle)",
+        "pass": true,
+        "evidence": "576 calls vs JS Dijkstra oracle (192 reachable incl. 48 diagonal, 384 unreachable) · max |Δ| 0.000000 µs · mismatches 0 · hop 0 · field 0 · atlas_ref non-null 0 · cells differing from flags=0: 64B=8, 4KiB=8, 1MiB=0, 16MiB=0 (expected 8, 8, 0, 0) · ram→vram 64 B flags=1: 23.2267 µs via h2d_pg (expected 23.2267 µs) · spot checks 5/5 ok"
+      },
+      {
+        "id": "contention",
+        "title": "contention scaling `total_us = solo_us × contend_milli / 1000`",
+        "pass": true,
+        "evidence": "ram→vram 16 MiB: 1×→5988.43 µs, 1.131×→6772.92 µs, 1.231×→7371.76 µs, 0.788×→4718.89 µs (solo 5988.4346 µs, eff_gbs constant 2.8016) · nvme→gpu_reg 16 MiB: 1×→17363.28 µs, 1.131×→19637.88 µs, 1.231×→21374.20 µs · violations 0"
+      },
+      {
+        "id": "edge_cases",
+        "title": "route edge cases: src==dst, bad_node, unreachable, small buffers",
+        "pass": true,
+        "evidence": "14/14 edge assertions passed (diagonal, 2× non-regime diagonal, 3× bad_node, 5× unreachable, 4× undersized buffer → 0) · violations 0"
+      },
+      {
+        "id": "occupancy",
+        "title": "`hb_occupancy` matches the ABI formula (spots + grid + guards)",
+        "pass": true,
+        "evidence": "(24,4,0,49152) → blk_sm 8, 32 warps, 1024 thr, 100.0% · (80,8,0,49152) → Rw 2560, Wa 8, by_regs 3, blk_sm 3, 24 warps, 768 thr, 75.0% · grid 720/720 in tolerance (max |Δ| 0, max occ |Δ| 0) · guard 5 cases → blk_sm 0, mismatches 0"
+      },
+      {
+        "id": "embed_sync",
+        "title": "`build/wasm_embed.js` mirrors the current wasm",
+        "pass": true,
+        "evidence": "window.HW_WASM_B64 decodes to 140,482 B (identical to 140,482 B wasm), base64 187,312 chars"
+      }
+    ],
+    "exports": [
+      "__blood_last_trap_ptr",
+      "__wasm_call_ctors",
+      "blood_alloc",
+      "blood_free",
+      "hb_atlas",
+      "hb_model",
+      "hb_occupancy",
+      "hb_ping",
+      "hb_route",
+      "hb_verify",
+      "memory"
+    ],
+    "imports": [],
+    "ping": 1212303698,
+    "model": {
+      "bytes": 24769,
+      "expected_bytes": 24769,
+      "file_bytes": 24769,
+      "byte_equal": true,
+      "json_equal": true,
+      "small_buffer_returns_0": true,
+      "sha256": "c6386dc1859dee9755bb0492c292cf5f67f7e6fc2ea1695d1951663f107f089c"
+    },
+    "verify": {
+      "ok": true,
+      "tol_us": 0.0002,
+      "regimes": 4,
+      "total_cells": 576,
+      "reference_cells": 192,
+      "matched": 192,
+      "mismatches": 0,
+      "max_abs_err_us": 0.00004983760709365015,
+      "hop_mismatches": 0,
+      "cost_mismatches": 0,
+      "extra_reachable": 0,
+      "per_regime": [
+        {
+          "label": "64B",
+          "bytes": 64,
+          "reference_cells": 48,
+          "matched": 48,
+          "mismatches": 0,
+          "max_abs_err_us": 0.0000480000000000003,
+          "hop_mismatches": 0,
+          "ok": true
+        },
+        {
+          "label": "4KiB",
+          "bytes": 4096,
+          "reference_cells": 48,
+          "matched": 48,
+          "mismatches": 0,
+          "max_abs_err_us": 0.00004983760683763272,
+          "hop_mismatches": 0,
+          "ok": true
+        },
+        {
+          "label": "1MiB",
+          "bytes": 1048576,
+          "reference_cells": 48,
+          "matched": 48,
+          "mismatches": 0,
+          "max_abs_err_us": 0.0000480000000000003,
+          "hop_mismatches": 0,
+          "ok": true
+        },
+        {
+          "label": "16MiB",
+          "bytes": 16777216,
+          "reference_cells": 48,
+          "matched": 48,
+          "mismatches": 0,
+          "max_abs_err_us": 0.00004983760709365015,
+          "hop_mismatches": 0,
+          "ok": true
+        }
+      ]
+    },
+    "route_atlas": {
+      "calls": 576,
+      "reachable_calls": 144,
+      "diagonal_calls": 48,
+      "unreachable_calls": 384,
+      "max_abs_delta_us": 0.00004983760709365015,
+      "cost_mismatches": 0,
+      "hop_mismatches": 0,
+      "shape_violations": 0,
+      "atlas_ref_violations": 0,
+      "delta_violations": 0,
+      "eff_violations": 0,
+      "unreachable_violations": 0,
+      "worst": {
+        "label": "16MiB",
+        "src": "ram",
+        "dst": "cpu_l1d",
+        "src_index": 1,
+        "dst_index": 4,
+        "solo_us": 1792.610849837607,
+        "ref_us": 1792.6108,
+        "delta_us": 0.00004983760709365015
+      },
+      "sample_issues": [],
+      "per_regime": [
+        {
+          "label": "64B",
+          "bytes": 64,
+          "calls": 144,
+          "reachable": 36,
+          "diagonal": 12,
+          "unreachable": 96,
+          "max_abs_delta_us": 0.0000480000000000003,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "shape_violations": 0,
+          "atlas_ref_violations": 0,
+          "delta_violations": 0,
+          "eff_violations": 0,
+          "unreachable_violations": 0,
+          "worst": {
+            "label": "64B",
+            "src": "cpu_l2",
+            "dst": "cpu_cores",
+            "src_index": 3,
+            "dst_index": 5,
+            "solo_us": 0.004548,
+            "ref_us": 0.0045,
+            "delta_us": 0.0000480000000000003
+          }
+        },
+        {
+          "label": "4KiB",
+          "bytes": 4096,
+          "calls": 144,
+          "reachable": 36,
+          "diagonal": 12,
+          "unreachable": 96,
+          "max_abs_delta_us": 0.00004983760683763272,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "shape_violations": 0,
+          "atlas_ref_violations": 0,
+          "delta_violations": 0,
+          "eff_violations": 0,
+          "unreachable_violations": 0,
+          "worst": {
+            "label": "4KiB",
+            "src": "ram",
+            "dst": "cpu_l1d",
+            "src_index": 1,
+            "dst_index": 4,
+            "solo_us": 0.6108498376068376,
+            "ref_us": 0.6108,
+            "delta_us": 0.00004983760683763272
+          }
+        },
+        {
+          "label": "1MiB",
+          "bytes": 1048576,
+          "calls": 144,
+          "reachable": 36,
+          "diagonal": 12,
+          "unreachable": 96,
+          "max_abs_delta_us": 0.0000480000000000003,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "shape_violations": 0,
+          "atlas_ref_violations": 0,
+          "delta_violations": 0,
+          "eff_violations": 0,
+          "unreachable_violations": 0,
+          "worst": {
+            "label": "1MiB",
+            "src": "cpu_l2",
+            "dst": "cpu_cores",
+            "src_index": 3,
+            "dst_index": 5,
+            "solo_us": 0.004548,
+            "ref_us": 0.0045,
+            "delta_us": 0.0000480000000000003
+          }
+        },
+        {
+          "label": "16MiB",
+          "bytes": 16777216,
+          "calls": 144,
+          "reachable": 36,
+          "diagonal": 12,
+          "unreachable": 96,
+          "max_abs_delta_us": 0.00004983760709365015,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "shape_violations": 0,
+          "atlas_ref_violations": 0,
+          "delta_violations": 0,
+          "eff_violations": 0,
+          "unreachable_violations": 0,
+          "worst": {
+            "label": "16MiB",
+            "src": "ram",
+            "dst": "cpu_l1d",
+            "src_index": 1,
+            "dst_index": 4,
+            "solo_us": 1792.610849837607,
+            "ref_us": 1792.6108,
+            "delta_us": 0.00004983760709365015
+          }
+        }
+      ]
+    },
+    "atlas_matrix": {
+      "regimes": 4,
+      "cells_compared": 576,
+      "max_abs_delta_us": 0.00004983760709365015,
+      "cost_mismatches": 0,
+      "hop_mismatches": 0,
+      "shape_violations": 0,
+      "flags1_64B_ram_vram_solo_us": 23.22673350041771,
+      "flags1_64B_ram_vram_expected_us": 23.22673350041771,
+      "flags1_64B_ram_vram_ok": true,
+      "sample_issues": []
+    },
+    "pageable": {
+      "calls": 576,
+      "reachable": 192,
+      "unreachable": 384,
+      "cost_mismatches": 0,
+      "hop_mismatches": 0,
+      "field_violations": 0,
+      "atlas_ref_nonnull": 0,
+      "diff_cells_mismatch": 0,
+      "max_abs_delta_us": 0,
+      "per_regime": [
+        {
+          "label": "64B",
+          "bytes": 64,
+          "calls": 144,
+          "reachable": 48,
+          "unreachable": 96,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "field_violations": 0,
+          "atlas_ref_nonnull": 0,
+          "diff_cells": 8,
+          "expected_diff_cells": 8,
+          "diff_cells_mismatch": 0,
+          "max_abs_delta_us": 0
+        },
+        {
+          "label": "4KiB",
+          "bytes": 4096,
+          "calls": 144,
+          "reachable": 48,
+          "unreachable": 96,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "field_violations": 0,
+          "atlas_ref_nonnull": 0,
+          "diff_cells": 8,
+          "expected_diff_cells": 8,
+          "diff_cells_mismatch": 0,
+          "max_abs_delta_us": 0
+        },
+        {
+          "label": "1MiB",
+          "bytes": 1048576,
+          "calls": 144,
+          "reachable": 48,
+          "unreachable": 96,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "field_violations": 0,
+          "atlas_ref_nonnull": 0,
+          "diff_cells": 0,
+          "expected_diff_cells": 0,
+          "diff_cells_mismatch": 0,
+          "max_abs_delta_us": 0
+        },
+        {
+          "label": "16MiB",
+          "bytes": 16777216,
+          "calls": 144,
+          "reachable": 48,
+          "unreachable": 96,
+          "cost_mismatches": 0,
+          "hop_mismatches": 0,
+          "field_violations": 0,
+          "atlas_ref_nonnull": 0,
+          "diff_cells": 0,
+          "expected_diff_cells": 0,
+          "diff_cells_mismatch": 0,
+          "max_abs_delta_us": 0
+        }
+      ],
+      "specific": {
+        "ram_vram_64B_flags0": {
+          "solo_us": 28.522735346358793,
+          "expected_us": 28.522735346358793,
+          "mode": "h2d_pin",
+          "atlas_ref_us": 28.5227,
+          "ok": true
+        },
+        "ram_vram_64B_flags1": {
+          "solo_us": 23.22673350041771,
+          "expected_us": 23.22673350041771,
+          "rounded_4dp_us": 23.2267,
+          "mode": "h2d_pg",
+          "bottleneck": "h2d_pg",
+          "atlas_ref_us": null,
+          "atlas_delta_us": null,
+          "ok": true
+        },
+        "ram_vram_4KiB_flags1": {
+          "solo_us": 24.9109440267335,
+          "expected_us": 24.9109440267335,
+          "mode": "h2d_pg",
+          "ok": true
+        },
+        "ram_vram_16MiB_flags1_same_as_flags0": {
+          "solo_flags1_us": 5988.434635879218,
+          "solo_flags0_us": 5988.434635879218,
+          "mode": "h2d_pin",
+          "atlas_ref_us": null,
+          "ok": true
+        },
+        "vram_ram_64B_flags1_same_as_flags0": {
+          "solo_flags1_us": 17.320119459289533,
+          "solo_flags0_us": 17.320119459289533,
+          "mode": "d2h_pin",
+          "ok": true
+        }
+      }
+    },
+    "contention": {
+      "cases": [
+        {
+          "route": "ram->vram",
+          "bytes": 16777216,
+          "contend_milli": 1000,
+          "solo_us": 5988.434635879218,
+          "total_us": 5988.434635879218,
+          "ratio": 1,
+          "eff_gbs": 2.8016029263274707,
+          "atlas_ref_us": 5988.4346,
+          "atlas_delta_us": 0.00003587921855796594,
+          "pass": true
+        },
+        {
+          "route": "ram->vram",
+          "bytes": 16777216,
+          "contend_milli": 1131,
+          "solo_us": 5988.434635879218,
+          "total_us": 6772.919573179396,
+          "ratio": 1.131,
+          "eff_gbs": 2.8016029263274707,
+          "atlas_ref_us": 5988.4346,
+          "atlas_delta_us": 0.00003587921855796594,
+          "pass": true
+        },
+        {
+          "route": "ram->vram",
+          "bytes": 16777216,
+          "contend_milli": 1231,
+          "solo_us": 5988.434635879218,
+          "total_us": 7371.763036767318,
+          "ratio": 1.231,
+          "eff_gbs": 2.8016029263274707,
+          "atlas_ref_us": 5988.4346,
+          "atlas_delta_us": 0.00003587921855796594,
+          "pass": true
+        },
+        {
+          "route": "ram->vram",
+          "bytes": 16777216,
+          "contend_milli": 788,
+          "solo_us": 5988.434635879218,
+          "total_us": 4718.886493072823,
+          "ratio": 0.7879999999999999,
+          "eff_gbs": 2.8016029263274707,
+          "atlas_ref_us": 5988.4346,
+          "atlas_delta_us": 0.00003587921855796594,
+          "pass": true
+        },
+        {
+          "route": "nvme->gpu_reg",
+          "bytes": 16777216,
+          "contend_milli": 1000,
+          "solo_us": 17363.284730429667,
+          "total_us": 17363.284730429667,
+          "ratio": 1,
+          "eff_gbs": 0.966246667060492,
+          "atlas_ref_us": 17363.2847,
+          "atlas_delta_us": 0.00003042966636712663,
+          "pass": true
+        },
+        {
+          "route": "nvme->gpu_reg",
+          "bytes": 16777216,
+          "contend_milli": 1131,
+          "solo_us": 17363.284730429667,
+          "total_us": 19637.875030115956,
+          "ratio": 1.1310000000000002,
+          "eff_gbs": 0.966246667060492,
+          "atlas_ref_us": 17363.2847,
+          "atlas_delta_us": 0.00003042966636712663,
+          "pass": true
+        },
+        {
+          "route": "nvme->gpu_reg",
+          "bytes": 16777216,
+          "contend_milli": 1231,
+          "solo_us": 17363.284730429667,
+          "total_us": 21374.20350315892,
+          "ratio": 1.2309999999999999,
+          "eff_gbs": 0.966246667060492,
+          "atlas_ref_us": 17363.2847,
+          "atlas_delta_us": 0.00003042966636712663,
+          "pass": true
+        }
+      ],
+      "violations": 0
+    },
+    "edge_cases": {
+      "violations": 0,
+      "cases": [
+        {
+          "name": "src==dst (cpu_cores)",
+          "pass": true,
+          "desc": "solo 0, hops 0, path [cpu_cores], steps []"
+        },
+        {
+          "name": "src==dst non-regime bytes, flags=1",
+          "pass": true,
+          "desc": "solo 0, atlas_ref_us null"
+        },
+        {
+          "name": "bad_node (12, 0)",
+          "pass": true,
+          "desc": "ok:false error:bad_node",
+          "result": {
+            "ok": false,
+            "error": "bad_node"
+          }
+        },
+        {
+          "name": "bad_node (0, 12)",
+          "pass": true,
+          "desc": "ok:false error:bad_node",
+          "result": {
+            "ok": false,
+            "error": "bad_node"
+          }
+        },
+        {
+          "name": "bad_node (4294967295, 0)",
+          "pass": true,
+          "desc": "ok:false error:bad_node",
+          "result": {
+            "ok": false,
+            "error": "bad_node"
+          }
+        },
+        {
+          "name": "unreachable ram→gpu_smem (no inbound edge)",
+          "pass": true,
+          "desc": "ok:false error:unreachable",
+          "result": {
+            "ok": false,
+            "error": "unreachable",
+            "src": 1,
+            "dst": 9,
+            "bytes": 64,
+            "flags": 0
+          }
+        },
+        {
+          "name": "unreachable ram→gpu_smem flags=1",
+          "pass": true,
+          "desc": "ok:false error:unreachable",
+          "result": {
+            "ok": false,
+            "error": "unreachable",
+            "src": 1,
+            "dst": 9,
+            "bytes": 64,
+            "flags": 1
+          }
+        },
+        {
+          "name": "unreachable ram→gpu_const (no inbound edge)",
+          "pass": true,
+          "desc": "ok:false error:unreachable",
+          "result": {
+            "ok": false,
+            "error": "unreachable",
+            "src": 1,
+            "dst": 10,
+            "bytes": 16777216,
+            "flags": 0
+          }
+        },
+        {
+          "name": "unreachable gpu_smem→ram",
+          "pass": true,
+          "desc": "ok:false error:unreachable",
+          "result": {
+            "ok": false,
+            "error": "unreachable",
+            "src": 9,
+            "dst": 1,
+            "bytes": 64,
+            "flags": 0
+          }
+        },
+        {
+          "name": "unreachable gpu_const→ram",
+          "pass": true,
+          "desc": "ok:false error:unreachable",
+          "result": {
+            "ok": false,
+            "error": "unreachable",
+            "src": 10,
+            "dst": 1,
+            "bytes": 64,
+            "flags": 0
+          }
+        },
+        {
+          "name": "too-small buffer (hb_route cap 8)",
+          "pass": true,
+          "desc": "returns 0"
+        },
+        {
+          "name": "too-small buffer (hb_atlas cap 8)",
+          "pass": true,
+          "desc": "returns 0"
+        },
+        {
+          "name": "too-small buffer (hb_verify cap 8)",
+          "pass": true,
+          "desc": "returns 0"
+        },
+        {
+          "name": "too-small buffer (hb_occupancy cap 8)",
+          "pass": true,
+          "desc": "returns 0"
+        }
+      ]
+    },
+    "occupancy": {
+      "spot": [
+        {
+          "input": [
+            24,
+            4,
+            0,
+            49152
+          ],
+          "got": {
+            "ok": true,
+            "regs": 24,
+            "warps": 4,
+            "smem_blk": 0,
+            "smem_sm": 49152,
+            "Rw": 768,
+            "Wa": 4,
+            "by_blocks": 16,
+            "by_warps": 8,
+            "by_regs": 21,
+            "by_smem": 16,
+            "blk_sm": 8,
+            "warps_sm": 32,
+            "threads_sm": 1024,
+            "occupancy_pct": 100
+          },
+          "expected": {
+            "ok": true,
+            "regs": 24,
+            "warps": 4,
+            "smem_blk": 0,
+            "smem_sm": 49152,
+            "Rw": 768,
+            "Wa": 4,
+            "by_blocks": 16,
+            "by_warps": 8,
+            "by_regs": 21,
+            "by_smem": 16,
+            "blk_sm": 8,
+            "warps_sm": 32,
+            "threads_sm": 1024,
+            "occupancy_pct": 100
+          },
+          "pass": true,
+          "note": "ABI.md documented example (R=24, W=4, smem 0/49152)"
+        },
+        {
+          "input": [
+            80,
+            8,
+            0,
+            49152
+          ],
+          "got": {
+            "ok": true,
+            "regs": 80,
+            "warps": 8,
+            "smem_blk": 0,
+            "smem_sm": 49152,
+            "Rw": 2560,
+            "Wa": 8,
+            "by_blocks": 16,
+            "by_warps": 4,
+            "by_regs": 3,
+            "by_smem": 16,
+            "blk_sm": 3,
+            "warps_sm": 24,
+            "threads_sm": 768,
+            "occupancy_pct": 75
+          },
+          "expected": {
+            "ok": true,
+            "regs": 80,
+            "warps": 8,
+            "smem_blk": 0,
+            "smem_sm": 49152,
+            "Rw": 2560,
+            "Wa": 8,
+            "by_blocks": 16,
+            "by_warps": 4,
+            "by_regs": 3,
+            "by_smem": 16,
+            "blk_sm": 3,
+            "warps_sm": 24,
+            "threads_sm": 768,
+            "occupancy_pct": 75
+          },
+          "pass": true,
+          "note": "Rw=ceil(2560/256)*256=2560, Wa=8, by_regs=65536//20480=3 → 3 blk/SM, 24 warps, 768 thr, 75%"
+        }
+      ],
+      "grid_cases": 720,
+      "guard_cases": 5,
+      "mismatches": 0,
+      "guard_mismatches": 0,
+      "max_abs_diff": 0,
+      "max_abs_occ_diff": 0,
+      "sample_issues": []
+    },
+    "embed": {
+      "path": "build/wasm_embed.js",
+      "in_sync": true,
+      "note": "window.HW_WASM_B64 decodes to 140,482 B (identical to 140,482 B wasm), base64 187,312 chars"
+    }
+  },
+  "timings": {
+    "instantiate": {
+      "cold_first_ms": 3.0011,
+      "cold_used_imports": false,
+      "imports": [],
+      "full": {
+        "n": 15,
+        "median_ms": 0.2615,
+        "avg_ms": 0.27171333333333336,
+        "min_ms": 0.2189,
+        "max_ms": 0.4529,
+        "samples_ms": [
+          0.2935,
+          0.2581,
+          0.2836,
+          0.4529,
+          0.2812,
+          0.2615,
+          0.2781,
+          0.2643,
+          0.2558,
+          0.2458,
+          0.2315,
+          0.2189,
+          0.2736,
+          0.2438,
+          0.2331
+        ]
+      },
+      "compile_only": {
+        "n": 15,
+        "median_ms": 0.1738,
+        "avg_ms": 0.17691333333333334,
+        "min_ms": 0.1691,
+        "max_ms": 0.1942
+      },
+      "instance_only": {
+        "n": 50,
+        "median_us": 34.2,
+        "avg_us": 141.84999999999997,
+        "min_us": 28.9,
+        "max_us": 1999.8
+      }
+    },
+    "hb_model": {
+      "n": 2000,
+      "total_ms": 0.9784,
+      "avg_us": 0.48919999999999997,
+      "median_us": null,
+      "p95_us": null,
+      "min_us": null,
+      "max_us": null,
+      "calls_per_s": 2044153.7203597708,
+      "returned_bytes": 24769,
+      "mb_per_s": 50631.64349959117,
+      "gb_per_s": 50.63164349959117
+    },
+    "hb_verify": {
+      "n": 100,
+      "total_ms": 7.9807,
+      "avg_us": 79.807,
+      "median_us": 72.35,
+      "p95_us": 114.2,
+      "min_us": 67.7,
+      "max_us": 135.1,
+      "calls_per_s": 12530.229177891664
+    },
+    "hb_atlas_16m": {
+      "n": 500,
+      "total_ms": 19.2409,
+      "avg_us": 38.4818,
+      "median_us": 37.9,
+      "p95_us": 40.9,
+      "min_us": 36.8,
+      "max_us": 108.7,
+      "calls_per_s": 25986.310411675127
+    },
+    "hb_route_mixed": {
+      "n": 20000,
+      "total_ms": 47.7757,
+      "avg_us": 2.388785,
+      "median_us": 1.3,
+      "p95_us": 6.6,
+      "min_us": 0.6,
+      "max_us": 115.4,
+      "calls_per_s": 418622.856389336,
+      "wall_ms": 47.7757,
+      "mix": {
+        "calls": 20000,
+        "regimes": 4,
+        "flags1_share": 0.15,
+        "reachable_share_expected": 0.25
+      }
+    },
+    "hb_route_reachable": {
+      "n": 10000,
+      "total_ms": 54.2623,
+      "avg_us": 5.426229999999999,
+      "median_us": 5.6,
+      "p95_us": 7.7,
+      "min_us": 2.5,
+      "max_us": 116.6,
+      "calls_per_s": 184290.01350845798,
+      "mix": {
+        "calls": 10000,
+        "pool": 36
+      }
+    },
+    "hb_route_ram_vram_16m": {
+      "n": 5000,
+      "total_ms": 25.8381,
+      "avg_us": 5.16762,
+      "median_us": 4.9,
+      "p95_us": 7,
+      "min_us": 4.7,
+      "max_us": 49.7,
+      "calls_per_s": 193512.68088597845
+    },
+    "hb_route_nvme_gpu_reg_16m": {
+      "n": 2000,
+      "total_ms": 15.743,
+      "avg_us": 7.8715,
+      "median_us": 7.7,
+      "p95_us": 8.5,
+      "min_us": 7.4,
+      "max_us": 60,
+      "calls_per_s": 127040.58946833512
+    },
+    "hb_occupancy": {
+      "n": 20000,
+      "total_ms": 13.4282,
+      "avg_us": 0.67141,
+      "median_us": 0.6,
+      "p95_us": 1.1,
+      "min_us": 0.4,
+      "max_us": 124.2,
+      "calls_per_s": 1489402.8983780402
+    }
+  },
+  "memory": {
+    "linear_memory_bytes": 1179648,
+    "out_buf_ptr": 1102032,
+    "out_buf_cap": 65536,
+    "small_buf_ptr": 1167584,
+    "small_buf_cap": 4096,
+    "route_json_avg_bytes": 268
+  }
+}
