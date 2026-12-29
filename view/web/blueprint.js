@@ -5,7 +5,7 @@ import {
   NOTES, LEGEND, TITLEBLOCK
 } from './bp-data.js';
 
-const MONO = 0.575; // conservative mono char-width factor (Consolas ≈ 0.55em)
+const MONO = 0.60; // conservative mono char-width factor for M PLUS 1 Code
 
 export function edgeKey(e) {
   return `${e.src}>${e.dst}:${e.mode}`;
@@ -143,23 +143,61 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
     });
     svg.appendChild(buildDefs());
 
-    // background, grid, frame
+    // background, PCB via dot matrix, faint celestial astrolabe rings, brass frame
     const bg = svgEl('g', { class: 'layer-bg' });
     bg.appendChild(svgEl('rect', { x: 0, y: 0, width: VB.w, height: VB.h, class: 'bp-bg' }));
-    let minor = '', major = '';
-    for (let x = 20; x < VB.w; x += 20) minor += `M ${x} 12 V ${VB.h - 12} `;
-    for (let y = 20; y < VB.h; y += 20) minor += `M 12 ${y} H ${VB.w - 12} `;
-    for (let x = 100; x < VB.w; x += 100) major += `M ${x} 12 V ${VB.h - 12} `;
-    for (let y = 100; y < VB.h; y += 100) major += `M 12 ${y} H ${VB.w - 12} `;
-    bg.appendChild(svgEl('path', { d: minor, class: 'bp-grid-minor', fill: 'none' }));
+    // Subtle motherboard ground-plane via matrix
+    bg.appendChild(svgEl('rect', { x: 18, y: 18, width: VB.w - 36, height: VB.h - 36, fill: 'url(#bp-via-pat)', 'pointer-events': 'none' }));
+    // Subtle diagonal solder-mask hatch etched in the canvas margins
+    bg.appendChild(svgEl('rect', { x: 18, y: 18, width: VB.w - 36, height: VB.h - 36, fill: 'url(#bp-hatch-pat)', 'pointer-events': 'none', opacity: 0.45 }));
+    // Delicate celestial astrolabe / orbital survey arcs centered on the board
+    const astro = svgEl('g', { class: 'bp-astrolabe', 'pointer-events': 'none' });
+    const acx = 920, acy = 480;
+    [290, 440, 610, 790].forEach((r, idx) => {
+      astro.appendChild(svgEl('circle', {
+        cx: acx, cy: acy, r, fill: 'none', stroke: '#cca356',
+        'stroke-width': idx === 1 ? 1.1 : 0.7,
+        'stroke-dasharray': idx % 2 === 0 ? '2 7' : '12 8 2 8',
+        opacity: idx === 1 ? 0.14 : 0.08
+      }));
+    });
+    // Crosshair meridian & cardinal degree ticks on the astrolabe ring
+    astro.appendChild(svgEl('line', { x1: 18, y1: acy, x2: VB.w - 18, y2: acy, stroke: '#cca356', 'stroke-width': 0.6, 'stroke-dasharray': '3 9', opacity: 0.08 }));
+    astro.appendChild(svgEl('line', { x1: acx, y1: 18, x2: acx, y2: VB.h - 18, stroke: '#cca356', 'stroke-width': 0.6, 'stroke-dasharray': '3 9', opacity: 0.08 }));
+    for (let deg = 0; deg < 360; deg += 15) {
+      const rad = (deg * Math.PI) / 180;
+      const r0 = deg % 45 === 0 ? 430 : 436;
+      const r1 = 446;
+      astro.appendChild(svgEl('line', {
+        x1: (acx + Math.cos(rad) * r0).toFixed(1),
+        y1: (acy + Math.sin(rad) * r0).toFixed(1),
+        x2: (acx + Math.cos(rad) * r1).toFixed(1),
+        y2: (acy + Math.sin(rad) * r1).toFixed(1),
+        stroke: '#cca356', 'stroke-width': deg % 45 === 0 ? 1.1 : 0.7, opacity: deg % 45 === 0 ? 0.18 : 0.1
+      }));
+    }
+    bg.appendChild(astro);
+    // Faint major survey grid
+    let major = '';
+    for (let x = 100; x < VB.w; x += 100) major += `M ${x} 18 V ${VB.h - 18} `;
+    for (let y = 100; y < VB.h; y += 100) major += `M 18 ${y} H ${VB.w - 18} `;
     bg.appendChild(svgEl('path', { d: major, class: 'bp-grid-major', fill: 'none' }));
-    bg.appendChild(svgEl('rect', { x: 12, y: 12, width: VB.w - 24, height: VB.h - 24, class: 'bp-frame' }));
-    bg.appendChild(svgEl('rect', { x: 18, y: 18, width: VB.w - 36, height: VB.h - 36, class: 'bp-frame-inner' }));
-    // registration ticks along frame
+    // Double brass drafting border
+    bg.appendChild(svgEl('rect', { x: 10, y: 10, width: VB.w - 20, height: VB.h - 20, class: 'bp-frame' }));
+    bg.appendChild(svgEl('rect', { x: 17, y: 17, width: VB.w - 34, height: VB.h - 34, class: 'bp-frame-inner' }));
+    // Registration ticks along frame
     let ticks = '';
-    for (let x = 120; x < VB.w - 60; x += 100) ticks += `M ${x} 8 V 16 M ${x} ${VB.h - 8} V ${VB.h - 16} `;
-    for (let y = 100; y < VB.h - 60; y += 100) ticks += `M 8 ${y} H 16 M ${VB.w - 8} ${y} H ${VB.w - 16} `;
-    bg.appendChild(svgEl('path', { d: ticks, stroke: 'rgba(150,200,250,.42)', 'stroke-width': 1.4, fill: 'none' }));
+    for (let x = 120; x < VB.w - 60; x += 100) ticks += `M ${x} 6 V 15 M ${x} ${VB.h - 6} V ${VB.h - 15} `;
+    for (let y = 100; y < VB.h - 60; y += 100) ticks += `M 6 ${y} H 15 M ${VB.w - 6} ${y} H ${VB.w - 15} `;
+    bg.appendChild(svgEl('path', { d: ticks, stroke: 'rgba(202, 163, 86, 0.45)', 'stroke-width': 1.2, fill: 'none' }));
+    // 4 ENIG brass PCB mounting holes / corner fiducials in outer gutter
+    [[25, 25], [VB.w - 25, 25], [25, VB.h - 25], [VB.w - 25, VB.h - 25]].forEach(([hx, hy]) => {
+      const mh = svgEl('g', { class: 'pcb-mount', 'pointer-events': 'none' });
+      mh.appendChild(svgEl('circle', { cx: hx, cy: hy, r: 6.2, fill: 'none', stroke: '#cca356', 'stroke-width': 1.8, opacity: 0.72 }));
+      mh.appendChild(svgEl('circle', { cx: hx, cy: hy, r: 2.6, fill: '#0b0f0c', stroke: '#cca356', 'stroke-width': 0.8, opacity: 0.65 }));
+      mh.appendChild(svgEl('path', { d: `M ${hx - 8.5} ${hy} H ${hx + 8.5} M ${hx} ${hy - 8.5} V ${hy + 8.5}`, stroke: '#cca356', 'stroke-width': 0.6, opacity: 0.4 }));
+      bg.appendChild(mh);
+    });
     svg.appendChild(bg);
 
     svg.appendChild(buildZones());
@@ -202,16 +240,25 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
   function buildDefs() {
     const defs = svgEl('defs');
     const lg = svgEl('linearGradient', { id: 'bp-bg-grad', x1: 0, y1: 0, x2: 1, y2: 1 });
-    lg.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#071626' }));
-    lg.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#051120' }));
-    lg.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#040d18' }));
+    lg.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#141c17' }));
+    lg.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#0f1511' }));
+    lg.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#0c100d' }));
     defs.appendChild(lg);
     const ng = svgEl('linearGradient', { id: 'bp-node-grad', x1: 0, y1: 0, x2: 0, y2: 1 });
-    ng.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#132c49' }));
-    ng.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#0b1c30' }));
+    ng.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#1f2822' }));
+    ng.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#151b17' }));
     defs.appendChild(ng);
+    // Fine solder-mask via dot matrix
+    const vp = svgEl('pattern', { id: 'bp-via-pat', width: 28, height: 28, patternUnits: 'userSpaceOnUse' });
+    vp.appendChild(svgEl('circle', { cx: 14, cy: 14, r: 0.9, fill: '#cca356', opacity: 0.14 }));
+    vp.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 0.55, fill: '#7d8a78', opacity: 0.12 }));
+    defs.appendChild(vp);
+    // Subtle 45-deg FR-4 woven hatch
+    const hp = svgEl('pattern', { id: 'bp-hatch-pat', width: 14, height: 14, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+    hp.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: 14, stroke: '#5c6b5a', 'stroke-width': 0.5, opacity: 0.14 }));
+    defs.appendChild(hp);
     const f = svgEl('filter', { id: 'bp-glow', x: '-40%', y: '-40%', width: '180%', height: '180%' });
-    f.appendChild(svgEl('feGaussianBlur', { stdDeviation: 5, result: 'b' }));
+    f.appendChild(svgEl('feGaussianBlur', { stdDeviation: 3.2, result: 'b' }));
     const merge = svgEl('feMerge');
     merge.appendChild(svgEl('feMergeNode', { in: 'b' }));
     merge.appendChild(svgEl('feMergeNode', { in: 'SourceGraphic' }));
@@ -226,8 +273,10 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
     for (const z of ZONES) {
       const [x, y, w, h] = z.rect;
       const zg = svgEl('g', { class: `zone${z.dimmed ? ' dimmed' : ''}`, style: `--zc:${z.color}` });
-      zg.appendChild(svgEl('rect', { class: 'zone-rect', x, y, width: w, height: h, rx: 7 }));
-      addCornerBrackets(zg, x - 4, y - 4, w + 8, h + 8, z.color, 15);
+      zg.appendChild(svgEl('rect', { class: 'zone-rect', x, y, width: w, height: h, rx: 1 }));
+      addCornerBrackets(zg, x - 4, y - 4, w + 8, h + 8, z.color, 14);
+      // Pin-1 triangle orientation mark (real IC silkscreen)
+      zg.appendChild(svgEl('polygon', { points: `${x + 2},${y + 2} ${x + 11},${y + 2} ${x + 2},${y + 11}`, fill: z.color, opacity: 0.72 }));
       if (z.narrow) {
         zg.appendChild(svgText('zone-head', x + 14, y + 22, z.title));
         if (z.sub) zg.appendChild(svgText('zone-sub', x + 14, y + 37, z.sub));
@@ -240,7 +289,7 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
     for (const z of SUBZONES) {
       const [x, y, w, h] = z.rect;
       const zg = svgEl('g', { class: 'zone zone-sub', style: `--zc:${z.color}` });
-      zg.appendChild(svgEl('rect', { class: 'zone-rect', x, y, width: w, height: h, rx: 5, 'stroke-dasharray': '3 3', 'stroke-opacity': 0.3, 'fill-opacity': 0.03 }));
+      zg.appendChild(svgEl('rect', { class: 'zone-rect', x, y, width: w, height: h, rx: 1, 'stroke-dasharray': '4 3', 'stroke-opacity': 0.36, 'fill-opacity': 0.035 }));
       zg.appendChild(svgText('zone-head', x + 14, y + 22, z.title, { style: 'font-size:11.5px' }));
       zg.appendChild(svgText('zone-sub', x + w - 14, y + 22, z.sub, { 'text-anchor': 'end' }));
       g.appendChild(zg);
@@ -337,7 +386,7 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
         class: `edge-label${pageable ? ' is-pageable' : ''}`, 'data-key': e.key, role: 'button',
         'aria-label': `${e.mode} label`
       });
-      pg.appendChild(svgEl('rect', { class: 'edge-plate', x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 4 }));
+      pg.appendChild(svgEl('rect', { class: 'edge-plate', x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 1 }));
       let cursor = cy - h / 2 + 4.5;
       for (const ln of lines) {
         pg.appendChild(svgEl('text', {
@@ -380,9 +429,15 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
         tabindex: 0, role: 'button', 'aria-label': `Node ${L.id}`
       });
       const { x, y, w, h } = L;
-      g.appendChild(svgEl('rect', { class: 'node-glow', x: x - 2.5, y: y - 2.5, width: w + 5, height: h + 5, rx: 9 }));
-      g.appendChild(svgEl('rect', { class: 'node-box', x, y, width: w, height: h, rx: 6 }));
-      g.appendChild(svgEl('rect', { class: 'node-accent', x, y: y + 8, width: 3.5, height: h - 16, rx: 1.5 }));
+      g.appendChild(svgEl('rect', { class: 'node-glow', x: x - 2.5, y: y - 2.5, width: w + 5, height: h + 5, rx: 2 }));
+      g.appendChild(svgEl('rect', { class: 'node-box', x, y, width: w, height: h, rx: 1 }));
+      g.appendChild(svgEl('rect', { class: 'node-accent', x, y: y + 6, width: 3.5, height: h - 12, rx: 0 }));
+      // Subtle top/bottom brass PCB pad notches
+      const pinStep = w >= 180 ? 22 : 18;
+      for (let px = x + 16; px < x + w - 12; px += pinStep) {
+        g.appendChild(svgEl('rect', { x: px, y: y - 2, width: 6, height: 2, fill: L.color, opacity: 0.35, 'pointer-events': 'none' }));
+        g.appendChild(svgEl('rect', { x: px, y: y + h, width: 6, height: 2, fill: L.color, opacity: 0.35, 'pointer-events': 'none' }));
+      }
 
       if (L.custom === 'sm') {
         // 14 SM tiles (7 × 2) + spec text
@@ -393,7 +448,10 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
           const cx = x + 22 + (i % cols) * (tw + gap);
           const cy = y + 26 + Math.floor(i / cols) * (th + gap);
           g.appendChild(svgEl('rect', {
-            class: 'sm-tile', x: cx, y: cy, width: tw, height: th, rx: 3
+            class: 'sm-tile', x: cx, y: cy, width: tw, height: th, rx: 0
+          }));
+          g.appendChild(svgEl('rect', {
+            x: cx + 4, y: cy + 4, width: tw - 8, height: th - 8, fill: '#c85241', opacity: 0.22, 'pointer-events': 'none'
           }));
         }
         g.appendChild(svgText('node-title', x + 256, y + 44, L.title, { style: 'font-size:16.5px' }));
@@ -407,7 +465,7 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
         g.appendChild(svgText('node-cap', x + 15, y + 77, L.cap, { style: 'font-size:11.5px' }));
         g.appendChild(svgText('node-sub', x + 15, y + 97, L.sub, { style: 'font-size:11.5px' }));
         g.appendChild(svgText('node-sub', x + 15, y + 116, `channels: ${model.device.ram_channels} · DDR4-${model.device.ram_speed_mts}`, { style: 'font-size:11px' }));
-        g.appendChild(svgText('node-sub', x + 15, y + 132, '1 DIMM only — no second channel', { style: 'font-size:11px', fill: '#ffcf8f' }));
+        g.appendChild(svgText('node-sub', x + 15, y + 132, '1 DIMM only — no second channel', { style: 'font-size:11px', fill: '#d4a253' }));
       } else {
         const small = w < 130;
         g.appendChild(svgText('node-id', x + 14, y + 17, L.id));
@@ -437,10 +495,10 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
     const rl = NOTES.ramLines;
     const f = (v, d = 2) => fmt(v, d);
     [
-      { t: '1× DIMM single-channel — NOT 2×64-bit dual-channel', fill: '#ffcf8f' },
-      { t: `${dev.ram_total_mib} MiB total · ${dev.ram_free_mib} MiB free · DDR4-${dev.ram_speed_mts}`, fill: '#b9cde3' },
-      { t: `4C: read ${f(bw['4C'].r)} · triad ${f(bw['4C'].tr)} · NT-triad ${f(bw['4C'].nt_tr)} GB/s`, fill: '#b9cde3' },
-      { t: 'online says 51.2 GB/s dual-ch — never seen on this box', fill: '#7e97b3' }
+      { t: '1× DIMM single-channel — NOT 2×64-bit dual-channel', fill: '#d4a253' },
+      { t: `${dev.ram_total_mib} MiB total · ${dev.ram_free_mib} MiB free · DDR4-${dev.ram_speed_mts}`, fill: '#c8bfab' },
+      { t: `4C: read ${f(bw['4C'].r)} · triad ${f(bw['4C'].tr)} · NT-triad ${f(bw['4C'].nt_tr)} GB/s`, fill: '#c8bfab' },
+      { t: 'online says 51.2 GB/s dual-ch — never seen on this box', fill: '#8f8776' }
     ].forEach((ln, i) => {
       g.appendChild(svgText('note-text', rl.x, rl.y + i * rl.step, ln.t, { style: `fill:${ln.fill}` }));
     });
@@ -449,8 +507,8 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
 
     // --- safety envelope (center column, under the DMA trunk)
     const sb = NOTES.safety;
-    g.appendChild(svgEl('rect', { class: 'note-box', x: sb.x, y: sb.y, width: sb.w, height: sb.h, style: '--accent:#ff8a5c' }));
-    g.appendChild(svgText('note-title', sb.x + 12, sb.y + 19, 'SAFETY ENVELOPE', { style: '--accent:#ff8a5c' }));
+    g.appendChild(svgEl('rect', { class: 'note-box', x: sb.x, y: sb.y, width: sb.w, height: sb.h, style: '--accent:#c46d49' }));
+    g.appendChild(svgText('note-title', sb.x + 12, sb.y + 19, 'SAFETY ENVELOPE', { style: '--accent:#c46d49' }));
     const safeLines = [
       `GPU abort ${safe.gpu_temp_abort_c} °C · resume ${safe.gpu_temp_resume_c} °C · peak ${safe.gpu_temp_peak_seen_c} °C`,
       `CPU temp: ${String(safe.cpu_temp_c).replace(/_/g, ' ')}`,
@@ -458,12 +516,12 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
       `trial timeout ${safe.max_trial_timeout_s} s · max ${safe.max_consecutive_crashes} consecutive crashes`
     ];
     safeLines.forEach((t, i) => g.appendChild(svgText('note-text', sb.x + 12, sb.y + 38 + i * 16, t)));
-    g.appendChild(svgText('note-text', sb.x + 12, sb.y + 38 + 4 * 16 + 3, 'ledger guards every measured probe', { style: 'fill:#7e97b3;font-size:9.5px' }));
+    g.appendChild(svgText('note-text', sb.x + 12, sb.y + 38 + 4 * 16 + 3, 'ledger guards every measured probe', { style: 'fill:#8f8776;font-size:9.5px' }));
 
     // --- GPU memory note (left of gpu_l2, above vram)
     const gm = NOTES.gpuMem;
-    g.appendChild(svgEl('rect', { class: 'note-box', x: gm.x - 8, y: gm.y - 14, width: gm.w + 10, height: 92, style: '--accent:#ff6b9d' }));
-    g.appendChild(svgText('note-title', gm.x, gm.y, 'GDDR6 VRAM · 128-BIT', { style: '--accent:#ff6b9d' }));
+    g.appendChild(svgEl('rect', { class: 'note-box', x: gm.x - 8, y: gm.y - 14, width: gm.w + 10, height: 92, style: '--accent:#c85241' }));
+    g.appendChild(svgText('note-title', gm.x, gm.y, 'GDDR6 VRAM · 128-BIT', { style: '--accent:#c85241' }));
     const vramPct = (cliffs.vram_bw_gbs / dev.peak_vram_bw_gbs) * 100;
     [
       `pin ${fmt(dev.peak_vram_bw_gbs, 2)} GB/s → measured ${fmt(cliffs.vram_bw_gbs, 2)} (${fmt(vramPct, 1)}%)`,
@@ -474,8 +532,8 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
 
     // --- GPU compute summary (top-right inside dGPU zone)
     const gc = NOTES.gpuCompute;
-    g.appendChild(svgEl('rect', { class: 'note-box', x: gc.x - 10, y: gc.y, width: gc.w + 10, height: gc.h, style: '--accent:#ff6b9d' }));
-    g.appendChild(svgText('note-title', gc.x, gc.y + 20, 'GPU COMPUTE · MEASURED', { style: '--accent:#ff6b9d' }));
+    g.appendChild(svgEl('rect', { class: 'note-box', x: gc.x - 10, y: gc.y, width: gc.w + 10, height: gc.h, style: '--accent:#c85241' }));
+    g.appendChild(svgText('note-title', gc.x, gc.y + 20, 'GPU COMPUTE · MEASURED', { style: '--accent:#c85241' }));
     const sl = mc.serial_lat;
     const compLines = [
       `clk ${fmt(mc.eff_clk_mhz, 1)} MHz · ${dev.sms} SM × ${dev.fp32_per_sm} FP32 lanes`,
@@ -493,8 +551,8 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
     // --- CPU footnotes (two blocks under the cache row)
     const a = NOTES.cpuNotes[0], b = NOTES.cpuNotes[1];
     for (const bx of [a, b]) {
-      g.appendChild(svgEl('rect', { class: 'note-box', x: bx.x, y: bx.y, width: bx.w, height: bx.h, style: '--accent:#4cc9f0' }));
-      g.appendChild(svgText('note-title', bx.x + 12, bx.y + 19, bx.title, { style: '--accent:#4cc9f0' }));
+      g.appendChild(svgEl('rect', { class: 'note-box', x: bx.x, y: bx.y, width: bx.w, height: bx.h, style: '--accent:#6c8ca8' }));
+      g.appendChild(svgText('note-title', bx.x + 12, bx.y + 19, bx.title, { style: '--accent:#6c8ca8' }));
     }
     const tlb = cpuRaw.tlb_4k;
     const tlbP = (p) => tlb.find((t) => t.pages === p)?.min_ns;
@@ -546,22 +604,22 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
 
     const y1 = L.y + 30;
     // sample 1: primary cost edge
-    lg.appendChild(svgEl('line', { x1: 52, y1, x2: 80, y2: y1, stroke: '#cfe6ff', 'stroke-width': 2.2 }));
-    lg.appendChild(svgEl('polygon', { points: arrowPoly([82, y1], [1, 0], 8, 4), fill: '#ff8a5c' }));
+    lg.appendChild(svgEl('line', { x1: 52, y1, x2: 80, y2: y1, stroke: '#d8ceb9', 'stroke-width': 2.2 }));
+    lg.appendChild(svgEl('polygon', { points: arrowPoly([82, y1], [1, 0], 8, 4), fill: '#c46d49' }));
     lg.appendChild(svgText('legend-text', 92, y1 + 4, 'measured cost edge — mode + µs / GB/s / cyc·ns'));
     // sample 2: pageable
     lg.appendChild(svgEl('line', { x1: 392, y1, x2: 422, y2: y1, stroke: PALETTE.pageable, 'stroke-width': 1.8, 'stroke-dasharray': '6 4' }));
     lg.appendChild(svgText('legend-text', 432, y1 + 4, 'pageable alternate (h2d_pg · d2h_pg) — toggle above'));
     // sample 3: structural
-    lg.appendChild(svgEl('line', { x1: 764, y1, x2: 794, y2: y1, stroke: 'rgba(146,182,220,.6)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }));
+    lg.appendChild(svgEl('line', { x1: 764, y1, x2: 794, y2: y1, stroke: 'rgba(180,171,152,.55)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }));
     lg.appendChild(svgText('legend-text', 804, y1 + 4, 'structural link — uncosted physical path'));
     // sample 4: active route
-    lg.appendChild(svgEl('line', { x1: 1046, y1, x2: 1076, y2: y1, stroke: PALETTE.route, 'stroke-width': 5, opacity: 0.25, 'stroke-linecap': 'round' }));
-    lg.appendChild(svgEl('line', { x1: 1046, y1, x2: 1076, y2: y1, stroke: '#fff6c9', 'stroke-width': 2, 'stroke-linecap': 'round' }));
-    lg.appendChild(svgEl('circle', { cx: 1080, cy: y1, r: 6.5, fill: '#16283e', stroke: PALETTE.route, 'stroke-width': 1.4 }));
+    lg.appendChild(svgEl('line', { x1: 1046, y1, x2: 1076, y2: y1, stroke: PALETTE.route, 'stroke-width': 5, opacity: 0.24, 'stroke-linecap': 'square' }));
+    lg.appendChild(svgEl('line', { x1: 1046, y1, x2: 1076, y2: y1, stroke: '#f7eac4', 'stroke-width': 2, 'stroke-linecap': 'square' }));
+    lg.appendChild(svgEl('rect', { x: 1074, y: y1 - 6, width: 12, height: 12, fill: '#171c18', stroke: PALETTE.route, 'stroke-width': 1.4 }));
     lg.appendChild(svgText('legend-text', 1094, y1 + 4, 'active hb_route path + hop index'));
     // sample 5: hint
-    lg.appendChild(svgText('legend-text', 1302, y1 + 4, 'hover previews · click pins', { style: 'fill:#8fb0d2' }));
+    lg.appendChild(svgText('legend-text', 1302, y1 + 4, 'hover previews · click pins', { style: 'fill:#a69d8b' }));
 
     // zone chips row
     const y2 = L.y + 58;
@@ -571,14 +629,14 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
       ['igpu', 'iGPU (unmeasured)', 682]
     ];
     for (const [id, label, x] of chips) {
-      lg.appendChild(svgEl('rect', { x, y: y2 - 9, width: 11, height: 11, rx: 2, fill: PALETTE[id], opacity: id === 'igpu' ? 0.55 : 0.9 }));
-      lg.appendChild(svgText('legend-text', x + 16, y2, label, { style: id === 'igpu' ? 'fill:#8ea3bb' : null }));
+      lg.appendChild(svgEl('rect', { x, y: y2 - 9, width: 11, height: 11, rx: 0, fill: PALETTE[id], opacity: id === 'igpu' ? 0.55 : 0.92 }));
+      lg.appendChild(svgText('legend-text', x + 16, y2, label, { style: id === 'igpu' ? 'fill:#878c84' : null }));
     }
-    lg.appendChild(svgText('legend-text', 830, y2, 'online traps: RAM 1-ch not 2 · PCIe Gen3 ×4 not ×16 · WDDM 3.3G not 4G · NVMe VMD-RAID 1.5 GB/s not 2.5', { style: 'fill:#9fb6cf;font-size:10px' }));
+    lg.appendChild(svgText('legend-text', 830, y2, 'online traps: RAM 1-ch not 2 · PCIe Gen3 ×4 not ×16 · WDDM 3.3G not 4G · NVMe VMD-RAID 1.5 GB/s not 2.5', { style: 'fill:#b4ab98;font-size:10px' }));
 
     // provenance row
     const y3 = L.y + 86;
-    lg.appendChild(svgText('legend-text-mono', 52, y3, `schema ${model.schema} · ${model.device.board} · ${model.device.power_plan} · every figure comes from hb_model() in hw_atlas_view.wasm · orthographic schematic, not to scale`, { style: 'fill:#7188a3;font-size:9.6px' }));
+    lg.appendChild(svgText('legend-text-mono', 52, y3, `schema ${model.schema} · ${model.device.board} · ${model.device.power_plan} · every figure comes from hb_model() in hw_atlas_view.wasm · orthographic schematic, not to scale`, { style: 'fill:#80796a;font-size:9.6px' }));
     g.appendChild(lg);
 
     // ---------------- TITLE BLOCK
@@ -710,7 +768,7 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
         const bx = geom.cx + geom.w / 2 - 1;
         const by = geom.cy - geom.h / 2 + 1;
         const bg = svgEl('g', { class: 'hop' });
-        bg.appendChild(svgEl('circle', { class: 'hop-badge', cx: bx, cy: by, r: 10.5 }));
+        bg.appendChild(svgEl('rect', { class: 'hop-badge', x: bx - 10, y: by - 10, width: 20, height: 20, rx: 0 }));
         bg.appendChild(svgEl('text', { class: 'hop-num', x: bx, y: by + 0.5 }, String(i + 1)));
         state.hopLayer.appendChild(bg);
       }
@@ -743,10 +801,10 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
     const zoneChips = [
       ['storage', 'STORAGE'], ['cpu', 'CPU SoC'], ['ram', 'RAM'], ['pch', 'PCH / bridge'],
       ['wddm', 'WDDM / OS'], ['gpu', 'dGPU'], ['igpu', 'iGPU (unmeasured)']
-    ].map(([id, label]) => `<span class="legend-chip"><i style="background:${PALETTE[id]};height:9px;width:9px;border-radius:2px"></i>${label}</span>`).join('');
+    ].map(([id, label]) => `<span class="legend-chip"><i style="background:${PALETTE[id]};height:9px;width:9px;border-radius:0"></i>${label}</span>`).join('');
     return `
       <div class="insp-kicker"><span class="kicker">INSPECTOR · OVERVIEW</span><span class="badge cyan">${esc(m.schema)}</span></div>
-      <div class="insp-title"><span class="swatch" style="background:#4cc9f0"></span>${esc(dev.board)}</div>
+      <div class="insp-title"><span class="swatch" style="background:#cca356"></span>${esc(dev.board)}</div>
       <div class="insp-id">${m.nodes.length} nodes · ${m.edges.length} measured cost edges · ${idx.atlas.length} atlas nodes · ${Object.keys(idx.regimes).length} reference regimes</div>
       <p class="insp-desc">Physical blueprint of the measured machine. Hover any node or cost edge to preview it here, click to pin it. Run a route in <b>Route Lab</b> to light its path through the buses.</p>
       <div class="insp-section"><h3>Measured platform</h3>
@@ -761,10 +819,10 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
       </div>
       <div class="insp-section"><h3>How to read the drawing</h3>
         <div class="legend-chips">
-          <span class="legend-chip"><i style="background:#cfe6ff"></i>measured cost edge (solid)</span>
+          <span class="legend-chip"><i style="background:#d8ceb9"></i>measured cost edge (solid)</span>
           <span class="legend-chip"><i style="background:${PALETTE.pageable}"></i>pageable alternate (dashed, toggle)</span>
-          <span class="legend-chip"><i style="background:#8a9bb0"></i>structural link (uncosted)</span>
-          <span class="legend-chip"><i style="background:${PALETTE.route}"></i>active route (yellow)</span>
+          <span class="legend-chip"><i style="background:#8f8776"></i>structural link (uncosted)</span>
+          <span class="legend-chip"><i style="background:${PALETTE.route}"></i>active route (gold leaf)</span>
         </div>
         <div class="legend-chips" style="margin-top:8px">${zoneChips}</div>
       </div>
@@ -791,7 +849,7 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
     const mn = state.idx.nodes.get(id);
     if (!mn) return inspectorDefault();
     const L = layoutById.get(id);
-    const color = L?.color || '#4cc9f0';
+    const color = L?.color || '#cca356';
     const edges = state.idx.edges.filter((e) => e.src === id || e.dst === id);
     const atlasI = state.idx.atlasIdx.get(id);
     const structs = [...(STRUCT_BY_NODE[id] || [])];
@@ -867,7 +925,7 @@ export function createBlueprint({ host, inspector, onOpenRoute, onInspect }) {
       : 'bw term  = none (bw_gbs is null → no bandwidth term)';
     return `
       <div class="insp-kicker"><span class="kicker">MEASURED COST EDGE</span><span class="badge ${badgeCls}">${kind}</span></div>
-      <div class="insp-title"><span class="swatch" style="background:${layout?.ec || '#cfe6ff'}"></span>${esc(e.mode)}</div>
+      <div class="insp-title"><span class="swatch" style="background:${layout?.ec || '#d8ceb9'}"></span>${esc(e.mode)}</div>
       <div class="insp-id">${esc(e.src)} → ${esc(e.dst)} · key ${esc(key)}</div>
       <p class="insp-desc">${esc(e.note || 'No note recorded.')}</p>
       <div class="insp-section"><h3>Raw edge fields</h3>

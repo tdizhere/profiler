@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * serve.mjs — tiny static file server for view/ (zero npm dependencies).
+ * serve.mjs — tiny static file server mirroring the GitHub Pages layout (zero npm dependencies).
  *
  *   node tools/serve.mjs [--port N]
  *
- * Serves the `view/` directory at http://localhost:<port>/ (default port 8137).
- * The app lives at http://localhost:<port>/web/ ; the wasm is fetched from
- * /build/hw_atlas_view.wasm (same origin as view/).
+ * Serves the REPOSITORY ROOT at http://localhost:<port>/ (default port 8137), exactly like
+ * GitHub Pages does:
+ *   /                 -> root index.html = the app itself (loads view/web/* + view/build/*)
+ *   /view/web/        -> the same app from its secondary shell (works when view/ is the site root)
+ *   /view/build/...   -> wasm + base64 embed (resolved from the module URL, so both shells work)
  *
  * - Correct MIME types for .html/.js/.mjs/.css/.wasm/.json/.svg/.png/...
- * - No path traversal outside view/ (resolved path must stay under the root)
+ * - No path traversal outside the repo root (resolved path must stay under the root)
  * - No-cache headers on every response
  */
 import http from 'node:http';
@@ -17,7 +19,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Repo root (view/tools/serve.mjs -> ../..), the same directory GitHub Pages publishes.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_PORT = 8137;
 
 const MIME = new Map(Object.entries({
@@ -122,13 +125,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Convenience: / -> /web/
-  if (pathname === '/') {
-    res.writeHead(302, { ...NO_CACHE, Location: '/web/' });
-    res.end();
-    return;
-  }
-
   let target = resolveInsideRoot(pathname);
   if (target === null) {
     sendText(res, 403, '403 forbidden');
@@ -210,7 +206,8 @@ function main() {
   server.listen(args.port, () => {
     const port = server.address().port;
     console.log(`HW-IR Atlas view - serving ${ROOT}`);
-    console.log(`http://localhost:${port}/web/`);
+    console.log(`http://localhost:${port}/          (app, same as GitHub Pages root)`);
+    console.log(`http://localhost:${port}/view/web/  (secondary shell)`);
   });
 
   const shutdown = () => {

@@ -1,12 +1,15 @@
 // wasm.js — loads the Blood-compiled hw_atlas_view.wasm and wraps its JSON ABI.
-// Loading rule: fetch('../build/hw_atlas_view.wasm'); if that fetch fails over HTTP,
-// inject ../build/wasm_embed.js and decode window.HW_WASM_B64. (The whole app still
-// needs an HTTP origin because browsers block ES modules from file://.)
+// Loading rule: fetch ../build/hw_atlas_view.wasm (resolved against THIS module's URL,
+// so the shell can live at the repo root, at view/web/, or anywhere else); if that
+// fetch fails over HTTP, inject ../build/wasm_embed.js and decode window.HW_WASM_B64.
+// (The whole app still needs an HTTP origin because browsers block ES modules on file://.)
 
 import { b64ToBytes, injectScript } from './util.js';
 
-const WASM_PATH = '../build/hw_atlas_view.wasm';
-const EMBED_PATH = '../build/wasm_embed.js';
+// Absolute URLs derived from import.meta.url (module URL, not document URL):
+//   view/web/wasm.js -> view/build/hw_atlas_view.wasm  /  view/build/wasm_embed.js
+const WASM_PATH = new URL('../build/hw_atlas_view.wasm', import.meta.url).href;
+const EMBED_PATH = new URL('../build/wasm_embed.js', import.meta.url).href;
 const OUT_CAP = 65536; // ABI: 65 536 is plenty for every JSON reply
 const PING_MAGIC = 0x48424952;
 

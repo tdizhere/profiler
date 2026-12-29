@@ -12,8 +12,9 @@ in-browser proof of the routing model against the stored all-pairs atlas.
   zero external fonts. Blueprint, Route Lab, Measurements, Atlas, Math/Proof tabs + a perf HUD.
 - **Tooling (`tools/`)**: four zero-dependency Node 20 ESM scripts (build, embed, serve, profile).
 
-The visualiser lives entirely inside `view/`; the repo-root `README.md`, `index.html` (redirect)
-and `.nojekyll` exist only to document the project and publish `view/` on GitHub Pages.
+The visualiser lives inside `view/` (frontend modules in `view/web/`, wasm in `view/build/`);
+the repo-root `README.md`, `index.html` (the primary app shell) and `.nojekyll` exist so the
+repository can be published directly on GitHub Pages.
 
 ## Quick start
 
@@ -25,9 +26,10 @@ from the repo root (`node view/tools/...`).
 cd view
 node tools/build.mjs
 
-# 2. Serve view/ and open the app
+# 2. Serve the repo root and open the app
 node tools/serve.mjs                 # default port 8137
-# -> http://localhost:8137/web/      (use --port N for another port)
+# -> http://localhost:8137/          (the app itself, same layout as GitHub Pages)
+# -> http://localhost:8137/view/web/ (identical secondary shell)
 
 # 3. Verify the ABI and measure performance (writes build/profile.json)
 node tools/profile.mjs
@@ -36,35 +38,42 @@ node tools/profile.mjs
 ### Hosting on GitHub Pages
 
 The site is **pure static files — no build step is needed on the host** because the release wasm
-and its base64 fallback are committed. The repository is already laid out for Pages:
+and its base64 fallback are committed. The repo-root `index.html` **is the app itself** (no
+redirect, no intermediate page), so the Pages URL opens straight into the blueprint:
 
 | What | Path |
 |---|---|
-| Site entry (redirects to the app, keeps `#hash` deep links) | `index.html` (repo root) |
-| **Frontend entry file** | `view/web/index.html` |
-| Frontend JS / CSS | `view/web/*.js`, `view/web/style.css` |
+| **App entry — served directly at the site root** | `index.html` (repo root) — shell referencing `view/web/style.css` + `view/web/app.js` |
+| Secondary shell (when `view/` is the site root, or for `/view/web/`) | `view/web/index.html` |
+| Frontend JS / CSS modules | `view/web/*.js`, `view/web/style.css` |
 | Wasm loaded at runtime | `view/build/hw_atlas_view.wasm` |
 | Base64 wasm fallback | `view/build/wasm_embed.js` |
 | Disable Jekyll processing | `.nojekyll` (repo root) |
 
-`view/web/` loads `../build/hw_atlas_view.wasm` with a relative URL, so keep `web/` and `build/`
-as siblings (as they are in the repo). To publish from the GitHub repo
-`https://github.com/tdizhere/profiler`:
+How the paths work: the root shell loads `view/web/app.js` as an ES module; all module imports
+resolve relative to the module URL, and `wasm.js` resolves its wasm/embed URLs with
+`new URL('../build/hw_atlas_view.wasm', import.meta.url)` — i.e. always `view/build/…`, no
+matter whether the page was opened at `/`, at `/view/web/`, or on another host. The two shells
+are identical except for the two asset URLs (`style.css` / `app.js` vs `view/web/style.css` /
+`view/web/app.js`).
 
-1. Push the `main` branch (the prebuilt wasm, embed and all `web/` files are tracked).
+To publish from the GitHub repo `https://github.com/tdizhere/profiler`:
+
+1. Push the `main` branch (the prebuilt wasm, embed, root `index.html` and all `view/web/` files
+   are tracked).
 2. On GitHub open **Settings → Pages → Build and deployment**.
 3. Source: **Deploy from a branch**; Branch: **`main`**; folder: **`/ (root)`** → **Save**.
 4. After the Pages build finishes (~1 minute) open
-   **`https://tdizhere.github.io/profiler/`** — the root `index.html` forwards to
-   **`https://tdizhere.github.io/profiler/view/web/`**.
+   **`https://tdizhere.github.io/profiler/`** — that is the app, directly.
+   (`https://tdizhere.github.io/profiler/view/web/` also still works.)
 
 No custom headers, redirects or environment variables are required: the server must simply serve
 `.wasm` as `application/wasm` (GitHub Pages and `tools/serve.mjs` both do). The base64
 `wasm_embed.js` fallback still covers a blocked or failed `.wasm` fetch. Opening the files from
 `file://` does not work because browsers block ES modules on opaque origins.
 
-Any other static host works the same way: publish the repo root (or just `view/` as the site root
-and open `/web/`), keeping `view/web/` and `view/build/` together.
+Any other static host works the same way: publish the repo root and open `/`. If you can only
+publish the `view/` directory, serve it as the site root and open `/web/`.
 
 Requirements:
 
@@ -87,15 +96,16 @@ the same wasm sha256).
 
 ### `tools/serve.mjs`
 
-Tiny static server for the `view/` directory.
+Tiny static server that mirrors the GitHub Pages layout for the **repository root**.
 
-- `node tools/serve.mjs [--port N]` — default port **8137**; `/` redirects to `/web/`.
-- Serves the app at `http://localhost:<port>/web/`; the wasm is fetched same-origin from
-  `http://localhost:<port>/build/hw_atlas_view.wasm`.
+- `node tools/serve.mjs [--port N]` — default port **8137**.
+- `http://localhost:<port>/` serves the repo-root `index.html` — the app itself, no redirect.
+- `http://localhost:<port>/view/web/` serves the secondary shell; both load
+  `view/web/*`, `view/build/hw_atlas_view.wasm` and (on failure) `view/build/wasm_embed.js`.
 - MIME types for `.html`, `.js`/`.mjs`, `.css`, `.wasm` (`application/wasm`), `.json`, `.svg`,
   `.png`, fonts, …
-- Resolved paths must stay inside `view/` (encoded/backslash traversal → 403), responses carry
-  `Cache-Control: no-store, no-cache, must-revalidate` + `Pragma: no-cache` + `Expires: 0`.
+- Resolved paths must stay inside the repo root (encoded/backslash traversal → 403), responses
+  carry `Cache-Control: no-store, no-cache, must-revalidate` + `Pragma: no-cache` + `Expires: 0`.
 
 ### `tools/profile.mjs`
 
@@ -121,12 +131,11 @@ Regenerates only `build/wasm_embed.js` from an existing wasm
 
 ### Opening without a server
 
-Use `tools/serve.mjs` (or any static HTTP server rooted at `view/`): the app uses native ES
-modules, which Chromium-based browsers refuse to load from `file://` (opaque origin, CORS).
-The loader's base64 fallback still applies whenever the page is served over HTTP but
-`fetch('../build/hw_atlas_view.wasm')` fails: it injects `../build/wasm_embed.js`, which sets
-`window.HW_WASM_B64` (base64 of the exact same wasm) so the module can instantiate from memory.
-That path was verified to contain a byte-identical copy of the wasm by `tools/profile.mjs`.
+ES modules only load over HTTP(S), so `file://` cannot work: run `node tools/serve.mjs` (or any
+static HTTP server — root it at the repo root and open `/`, or at `view/` and open `/web/`).
+When the `.wasm` fetch fails over HTTP, the loader injects `view/build/wasm_embed.js`, which
+sets `window.HW_WASM_B64` (base64 of the exact same wasm) so the module instantiates from memory;
+`tools/profile.mjs` verifies that embed is byte-identical to the release wasm.
 
 ## File map
 
@@ -145,8 +154,8 @@ view/
 │  ├─ embed.mjs            wasm -> build/wasm_embed.js (window.HW_WASM_B64)
 │  ├─ serve.mjs            static server for view/ (default port 8137)
 │  └─ profile.mjs          ABI verification + performance harness -> build/profile.json
-├─ web/                    ← FRONTEND: everything a static host needs is here + ../build/
-│  ├─ index.html           frontend entry file (tabs, header HUD, SVG blueprint host)
+├─ web/                    ← FRONTEND modules: everything a static host needs is here + ../build/
+│  ├─ index.html           secondary shell (the repo-root index.html is the primary app entry)
 │  ├─ style.css            dark engineering-blueprint styling (+ route/pageable states)
 │  ├─ app.js               boot, tabs, HUD, blueprint↔route↔atlas↔proof wiring, window.__HW
 │  ├─ wasm.js              wasm loader + JSON ABI wrapper (fetch, or wasm_embed.js fallback)

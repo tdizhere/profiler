@@ -101,8 +101,8 @@ without administrator privileges.
 
 Once Pages is enabled for this repository (see below):
 
-- **Landing → app:** <https://tdizhere.github.io/profiler/>
-- **Direct frontend URL:** <https://tdizhere.github.io/profiler/view/web/>
+- **App (served directly at the site root):** <https://tdizhere.github.io/profiler/>
+- **Same app from its secondary shell:** <https://tdizhere.github.io/profiler/view/web/>
 
 ### Where is the frontend?
 
@@ -110,14 +110,17 @@ Once Pages is enabled for this repository (see below):
 
 | What | Path |
 |---|---|
-| **Frontend entry file** | **`view/web/index.html`** |
+| **App entry (direct URL, no redirect)** | **`index.html`** (repo root) — shell referencing `view/web/style.css` + `view/web/app.js` |
 | Frontend CSS / JS modules | `view/web/` (`style.css`, `app.js`, `wasm.js`, `util.js`, `bp-data.js`, `blueprint.js`, `route.js`, `measure.js`, `charts.js`, `atlas.js`, `proof.js`) |
 | Wasm module fetched at runtime | `view/build/hw_atlas_view.wasm` |
 | Base64 wasm fallback | `view/build/wasm_embed.js` |
-| Root redirect for clean Pages URL | `index.html` (repo root) |
+| Secondary shell (same app at `/view/web/`) | `view/web/index.html` |
 | Disable Jekyll processing | `.nojekyll` |
 
-`view/web/` fetches `../build/hw_atlas_view.wasm` with a relative URL, so keep `view/web/` and
+How the paths resolve: the root shell loads `view/web/app.js`; module imports resolve relative
+to the module URL, and `wasm.js` resolves its wasm/embed URLs with
+`new URL('../build/...', import.meta.url)`, so they always point at `view/build/` no matter
+whether the page was opened at `/`, at `/view/web/`, or on another host. Keep `view/web/` and
 `view/build/` as siblings. No npm build step, CDN, font or server-side code is involved.
 
 ### Enable GitHub Pages (one-time, on GitHub)
@@ -126,20 +129,21 @@ Once Pages is enabled for this repository (see below):
 2. **Source:** `Deploy from a branch`.
 3. **Branch:** `main`, folder **`/ (root)`** → **Save**.
 4. Wait for the Pages deployment (~1 minute), then open
-   <https://tdizhere.github.io/profiler/>. The root `index.html` forwards to `view/web/`
-   (keeping `#route`, `#measure`, `#atlas`, `#proof` hash links).
+   <https://tdizhere.github.io/profiler/>. That URL is the app, directly.
 
-Any other static host works the same way: serve the repository root and open `/view/web/`, or
-serve `view/` as the site root and open `/web/`.
+Any other static host works the same way: serve the repository root and open `/`. If you can only
+publish the `view/` directory, serve it as the site root and open `/web/`.
 
 ### Run locally
 
 ```powershell
-cd view
-node tools/serve.mjs          # zero-dependency static server -> http://localhost:8137/web/
+node view/tools/serve.mjs    # zero-dependency static server -> http://localhost:8137/
 ```
 
-Opening `view/web/index.html` directly from `file://` does **not** work in modern browsers
+To use the secondary shell instead: `node view/tools/serve.mjs` and open
+`http://localhost:8137/view/web/`.
+
+Opening any `index.html` directly from `file://` does **not** work in modern browsers
 because ES modules are blocked on opaque origins; use any HTTP server. The base64
 `wasm_embed.js` fallback only covers a failed `.wasm` fetch over HTTP.
 
@@ -171,7 +175,7 @@ All displayed numbers come from the complete `hw_ir.json` embedded verbatim in t
 ```text
 .
 ├─ README.md               project overview + GitHub Pages hosting (this file)
-├─ index.html              redirect to view/web/ for GitHub Pages root
+├─ index.html              app shell (references view/web/*; no redirect)
 ├─ .nojekyll               serve files as-is on GitHub Pages
 ├─ hw_ir.json              measured HW-IR v3 Atlas (minified machine source of truth, 24,769 B, 1 line)
 ├─ hw_ir.md                compact LLM-ready atlas (62 lines, 4,390 B LF, ~1.5K est. tokens)

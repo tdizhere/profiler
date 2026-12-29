@@ -3,8 +3,8 @@ import { el, clear, esc, fmt, sig, fmtUsNum, fmtGbs, fmtBytes, bytesLabel } from
 import { lineChart, barList, statRow, card } from './charts.js';
 
 const C = {
-  cyan: '#4cc9f0', amber: '#ffb454', green: '#52d68a', rose: '#ff6b9d',
-  violet: '#b388ff', yellow: '#ffe066', coral: '#ff8a5c', blue: '#5aa9ff', dim: '#7f96b3'
+  cyan: '#cca356', amber: '#c98d44', green: '#5c9c82', rose: '#c85241',
+  violet: '#9a7ea6', yellow: '#ebca73', coral: '#c46d49', blue: '#6c8ca8', dim: '#80796a'
 };
 
 function section(kicker, title, note, gridCls, ...children) {
@@ -180,7 +180,7 @@ export function renderMeasure({ root, model }) {
     for (const o of ops) {
       const cell = el('div', { class: 'mx-cell', title: `${o} @ ${label}: ${fmt(row[o].cycles, 1)} cyc · ${fmt(row[o].ns, 1)} ns` });
       cell.appendChild(el('div', { class: 'mx-k' }, `${fmt(row[o].cycles, 1)} cyc`));
-      cell.appendChild(el('div', { class: 'mx-v', style: `color:${o === 'cg' && row[o].cycles > 100 ? C.amber : (o === 'cs' && row[o].cycles < row.ca.cycles ? C.green : '#e9f4ff')}` }, `${fmt(row[o].ns, 1)} ns`));
+      cell.appendChild(el('div', { class: 'mx-v', style: `color:${o === 'cg' && row[o].cycles > 100 ? C.amber : (o === 'cs' && row[o].cycles < row.ca.cycles ? C.green : '#ece4d2')}` }, `${fmt(row[o].ns, 1)} ns`));
       cell.appendChild(el('div', { class: 'mx-s' }, o === 'cg' ? 'L2-only' : o === 'cs' ? 'streaming' : o === 'nc' ? 'read-only' : 'all levels'));
       mx.appendChild(cell);
     }
@@ -197,10 +197,11 @@ export function renderMeasure({ root, model }) {
   const cMin = Math.min(...flat), cMax = Math.max(...flat);
   const cohColor = (v) => {
     const t = Math.max(0, Math.min(1, (v - cMin) / (cMax - cMin || 1)));
-    // mint (low) → amber → rose (high)
-    const hue = t < 0.5 ? 165 - t * 2 * 120 : 45 - (t - 0.5) * 2 * 55;
-    const light = v <= cMin + 4 ? 30 : 34;
-    return `hsl(${hue.toFixed(0)} 72% ${light}%)`;
+    // mineral patina teal (low) → raw ochre → hanko cinnabar (high)
+    const hue = t < 0.5 ? 160 - t * 2 * 116 : 44 - (t - 0.5) * 2 * 36;
+    const sat = 30 + t * 18;
+    const light = v <= cMin + 4 ? 26 : 31 + t * 5;
+    return `hsl(${hue.toFixed(0)} ${sat.toFixed(0)}% ${light.toFixed(0)}%)`;
   };
   const hgrid = el('div', { class: 'hm-grid', style: `grid-template-columns:26px repeat(${n}, 44px)` });
   hgrid.appendChild(el('div'));
@@ -210,7 +211,7 @@ export function renderMeasure({ root, model }) {
     for (let j = 0; j < n; j++) {
       const v = coh[i][j];
       const cell = el('div', {
-        class: 'hm-cell', style: i === j ? 'background:rgba(8,20,36,.8);color:#4c6380' : `background:${cohColor(v)};border-color:rgba(255,255,255,.08)`,
+        class: 'hm-cell', style: i === j ? 'background:rgba(12,16,13,.88);color:#656053' : `background:${cohColor(v)};border-color:rgba(236,228,210,.08)`,
         title: i === j ? `T${i} self: 0 ns` : `T${i} → T${j}: ${fmt(v, 2)} ns`
       }, i === j ? '·' : fmt(v, v < 10 ? 2 : 1));
       hgrid.appendChild(cell);
@@ -218,7 +219,7 @@ export function renderMeasure({ root, model }) {
   }
   const scale = el('div', { class: 'hm-scale' });
   scale.appendChild(el('span', null, `${fmt(cMax, 0)} ns`));
-  scale.appendChild(el('div', { class: 'hm-scale-bar', style: 'background:linear-gradient(180deg,#c81e3c,#d68f1e,#19b58a)' }));
+  scale.appendChild(el('div', { class: 'hm-scale-bar', style: 'background:linear-gradient(180deg,#a63d2f,#9e7e3e,#346153)' }));
   scale.appendChild(el('span', null, `${fmt(cMin, 0)} ns`));
   // pair stats
   const pairVals = [], crossVals = [];
@@ -438,7 +439,7 @@ export function renderMeasure({ root, model }) {
       <td><b>${esc(c.path_a)}</b> <span class="muted">+</span> ${esc(c.path_b)}</td>
       <td class="num">${fmt(c.solo_us, 1)}</td>
       <td class="num">${fmt(c.concurrent_us, 1)}</td>
-      <td><div class="share-bar" style="min-width:90px"><i style="width:${barW.toFixed(1)}%;background:${slow ? 'linear-gradient(90deg,#ffb454,#ff6b9d)' : 'linear-gradient(90deg,#52d68a,#4cc9f0)'}"></i></div></td>
+      <td><div class="share-bar" style="min-width:90px"><i style="width:${barW.toFixed(1)}%;background:${slow ? 'linear-gradient(90deg,#c98d44,#c85241)' : 'linear-gradient(90deg,#5c9c82,#cca356)'}"></i></div></td>
       <td class="num" style="font-weight:700;color:${slow ? 'var(--amber)' : 'var(--green)'}">${fmt(c.slowdown_x, 3)}×</td>
       <td class="mono" style="font-size:11px;color:var(--text-mute)">${slow ? 'shared bus slows down' : 'async overlap wins'}</td>
     </tr>`;
@@ -475,7 +476,7 @@ export function renderMeasure({ root, model }) {
     return `<tr>
       <td><b>${esc(r.metric)}</b></td>
       <td class="mono" style="font-size:11.5px;color:var(--text-dim)">${esc(r.online_spec)}</td>
-      <td class="mono" style="font-size:11.5px;color:#e8f3ff">${esc(r.measured)}</td>
+      <td class="mono" style="font-size:11.5px;color:#ece4d2">${esc(r.measured)}</td>
       <td class="verdict"><span class="badge ${cls}">${esc(r.verdict)}</span></td>
     </tr>`;
   }).join('');

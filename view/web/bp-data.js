@@ -5,20 +5,20 @@
 export const VB = { w: 1840, h: 1080 };
 
 export const PALETTE = {
-  storage: '#ffb454',
-  ram: '#52d68a',
-  cpu: '#4cc9f0',
-  pch: '#ff8a5c',
-  wddm: '#b388ff',
-  igpu: '#8ea3bb',
-  gpu: '#ff6b9d',
-  nvme: '#ffb454',
-  transfer: '#ff8a5c',
-  gpuEdge: '#ff6b9d',
-  launch: '#b388ff',
-  cpuEdge: '#4cc9f0',
-  pageable: '#ffb454',
-  route: '#ffe066'
+  storage: '#c98d44',
+  ram: '#5c9c82',
+  cpu: '#6c8ca8',
+  pch: '#c46d49',
+  wddm: '#9a7ea6',
+  igpu: '#767d75',
+  gpu: '#c85241',
+  nvme: '#c98d44',
+  transfer: '#c46d49',
+  gpuEdge: '#c85241',
+  launch: '#9a7ea6',
+  cpuEdge: '#6c8ca8',
+  pageable: '#d4a253',
+  route: '#ebca73'
 };
 
 /** Zone rectangles: [x, y, w, h] */
@@ -35,7 +35,7 @@ export const ZONES = [
 /** Nested sub-zone inside the dGPU: per-SM caches + register file + compute block */
 export const SUBZONES = [
   {
-    id: 'sm', rect: [1098, 470, 694, 444], color: '#ff8fa3',
+    id: 'sm', rect: [1098, 470, 694, 444], color: '#b86c5c',
     title: 'SM ARRAY · PER-SM CACHES + REGISTERS',
     sub: 'unified L1 / shared · const cache · 256 KiB regs / SM'
   }

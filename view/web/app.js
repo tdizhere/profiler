@@ -15,7 +15,7 @@ function showBanner(msg) {
   if (!bar) {
     bar = el('div', {
       id: 'err-banner',
-      style: 'position:fixed;left:14px;bottom:14px;z-index:200;max-width:560px;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,92,108,.6);background:rgba(70,14,22,.94);color:#ffd7db;font-family:var(--mono);font-size:11.5px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:flex;gap:10px;align-items:flex-start'
+      style: 'position:fixed;left:14px;bottom:14px;z-index:200;max-width:560px;padding:10px 12px;border-radius:1px;border:1px solid rgba(200,82,65,.7);background:rgba(42,17,13,.96);color:#f2d1ca;font-family:var(--mono);font-size:11.5px;box-shadow:0 10px 30px rgba(0,0,0,.55);display:flex;gap:10px;align-items:flex-start'
     });
     bar.appendChild(el('span', { style: 'flex:1;overflow-wrap:anywhere' }, `Runtime issue: ${msg}`));
     bar.appendChild(el('button', { class: 'btn btn-ghost', style: 'padding:2px 8px', onclick: () => bar.remove() }, 'dismiss'));

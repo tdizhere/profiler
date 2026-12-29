@@ -8,12 +8,27 @@ const REGIMES = [
   { label: '16 MiB', bytes: 16777216 }
 ];
 
-/** log colour map: cool blue (cheap) → teal → amber → rose (expensive). */
+/** log colour map: mineral slate-green (cheap) → patina teal → brass ochre → burnt copper → cinnabar (expensive). */
 export function costColor(t) {
   const u = Math.max(0, Math.min(1, t));
-  const hue = 214 - u * 214; // 214 blue → 0 red
-  const light = 25 + u * 13; // darker for cheap, brighter for hot
-  return `hsl(${hue.toFixed(1)} 72% ${light.toFixed(1)}%)`;
+  const stops = [
+    [0.0, [29, 53, 47]],
+    [0.32, [58, 108, 93]],
+    [0.62, [156, 127, 58]],
+    [0.84, [184, 94, 57]],
+    [1.0, [166, 54, 42]]
+  ];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [t0, c0] = stops[i], [t1, c1] = stops[i + 1];
+    if (u <= t1) {
+      const f = (u - t0) / (t1 - t0 || 1);
+      const r = Math.round(c0[0] + (c1[0] - c0[0]) * f);
+      const g = Math.round(c0[1] + (c1[1] - c0[1]) * f);
+      const b = Math.round(c0[2] + (c1[2] - c0[2]) * f);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+  }
+  return 'rgb(166, 54, 42)';
 }
 
 export function createAtlas({ api, model, verify, onPick, onNotice }) {
@@ -71,7 +86,7 @@ export function createAtlas({ api, model, verify, onPick, onNotice }) {
     verifyEl.innerHTML = `
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px">
         <span class="badge ${ok ? 'ok' : 'bad'}">${ok ? '✓ VERIFIED' : '✗ VERIFY FAILED'}</span>
-        <span class="mono" style="font-size:12px;color:#d7eaff">${ver.matched} / ${ver.reference_cells} reference cells matched</span>
+        <span class="mono" style="font-size:12px;color:#ece4d2">${ver.matched} / ${ver.reference_cells} reference cells matched</span>
         <span class="mono" style="font-size:11.5px;color:var(--text-dim)">${ver.mismatches} mismatches · ${ver.hop_mismatches} hop mismatches · max |Δ| ${sig(ver.max_abs_err_us, 3)} µs ≤ tol ${ver.tol_us} µs</span>
         <span class="mono" style="font-size:11px;color:var(--text-mute)">${cells.map((c) => `${c.label}: ${c.matched}/${c.reference_cells}${c.ok ? '' : ' ✗'}`).join(' · ')}</span>
       </div>`;
@@ -147,20 +162,20 @@ export function createAtlas({ api, model, verify, onPick, onNotice }) {
         const cell = el('button', { class: 'am-cell', type: 'button', 'data-i': i, 'data-j': j });
         if (i === j) {
           cell.classList.add('diag');
-          cell.appendChild(el('div', { class: 'am-us', style: 'color:#6f8cab' }, '0'));
-          cell.appendChild(el('div', { class: 'am-hop', style: 'color:#5b7694' }, 'self'));
+          cell.appendChild(el('div', { class: 'am-us', style: 'color:#8f8776' }, '0'));
+          cell.appendChild(el('div', { class: 'am-hop', style: 'color:#736c5e' }, 'self'));
           cell.disabled = true;
           cell.setAttribute('aria-label', `${res.nodes[i]} to itself: 0 microseconds`);
         } else if (c == null || !Number.isFinite(c)) {
           cell.classList.add('null');
-          cell.appendChild(el('div', { class: 'am-us', style: 'color:#4c6380' }, '—'));
-          cell.appendChild(el('div', { class: 'am-hop', style: 'color:#425a76' }, 'no path'));
+          cell.appendChild(el('div', { class: 'am-us', style: 'color:#5c584e' }, '—'));
+          cell.appendChild(el('div', { class: 'am-hop', style: 'color:#4d4a42' }, 'no path'));
           cell.disabled = true;
           cell.setAttribute('aria-label', `${res.nodes[i]} to ${res.nodes[j]}: unreachable`);
         } else {
           const col = costColor(tOf(c));
           cell.style.background = col;
-          cell.style.borderColor = 'rgba(255,255,255,0.08)';
+          cell.style.borderColor = 'rgba(236,228,210,0.09)';
           cell.appendChild(el('div', { class: 'am-us' }, fmtUsNum(c)));
           cell.appendChild(el('div', { class: 'am-hop' }, `${h} hop${h === 1 ? '' : 's'}`));
           cell.setAttribute('aria-label', `${res.nodes[i]} to ${res.nodes[j]}: ${fmt(c, 4)} microseconds, ${h} hops`);
@@ -182,7 +197,7 @@ export function createAtlas({ api, model, verify, onPick, onNotice }) {
     if (i === j) {
       detailEl.innerHTML = `<b>${esc(src)}</b> → <b>${esc(dst)}</b>: source equals destination → <b>0 µs</b>, 0 hops (self route).`;
     } else if (c == null) {
-      detailEl.innerHTML = `<b>${esc(src)}</b> → <b>${esc(dst)}</b>: <span style="color:#ffb9c1">unreachable</span> — no directed path exists at ${fmtBytes(res.bytes)} with flags ${res.flags}.`;
+      detailEl.innerHTML = `<b>${esc(src)}</b> → <b>${esc(dst)}</b>: <span style="color:#e69889">unreachable</span> — no directed path exists at ${fmtBytes(res.bytes)} with flags ${res.flags}.`;
     } else {
       const maxCost = Math.max(...res.cost_us.flat().filter((v) => v != null && v > 0));
       const ratio = c / maxCost;
@@ -201,7 +216,7 @@ export function createAtlas({ api, model, verify, onPick, onNotice }) {
   $('atlas-apply').addEventListener('click', () => {
     const n = Number($('atlas-bytes').value);
     if (!Number.isFinite(n) || n < 0) {
-      detailEl.innerHTML = '<span style="color:#ffb9c1">Custom payload must be a non-negative number of bytes.</span>';
+      detailEl.innerHTML = '<span style="color:#e69889">Custom payload must be a non-negative number of bytes.</span>';
       return;
     }
     state.bytes = Math.floor(n);

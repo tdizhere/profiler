@@ -89,7 +89,7 @@ export function lineChart(opts) {
   const svg = svgEl('svg', { class: 'chart-svg', viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': opts.ariaLabel || opts.yLabel || 'chart' });
 
   // plot-frame background
-  svg.appendChild(svgEl('rect', { x: pad.l, y: pad.t, width: plotW, height: plotH, fill: 'rgba(5,14,26,0.45)', stroke: 'none', rx: 3 }));
+  svg.appendChild(svgEl('rect', { x: pad.l, y: pad.t, width: plotW, height: plotH, fill: 'rgba(12, 16, 13, 0.72)', stroke: 'rgba(202, 163, 86, 0.14)', rx: 1 }));
 
   // x ticks
   let xTicks = xs.ticks;
@@ -141,27 +141,27 @@ export function lineChart(opts) {
   for (const hl of opts.hlines || []) {
     if (hl.y < Math.min(ymin, ymax) || hl.y > Math.max(ymin, ymax)) continue;
     const py = sy(hl.y);
-    svg.appendChild(svgEl('line', { x1: pad.l, y1: py, x2: pad.l + plotW, y2: py, stroke: hl.color || '#ffe066', 'stroke-width': 1.2, 'stroke-dasharray': hl.dash || '4 4', opacity: 0.8 }));
+    svg.appendChild(svgEl('line', { x1: pad.l, y1: py, x2: pad.l + plotW, y2: py, stroke: hl.color || '#ebca73', 'stroke-width': 1.2, 'stroke-dasharray': hl.dash || '4 4', opacity: 0.8 }));
     if (hl.label) {
       const anchorEnd = (hl.align !== 'start');
       svg.appendChild(svgEl('text', {
         x: anchorEnd ? pad.l + plotW - 4 : pad.l + 5, y: py - 4, 'text-anchor': anchorEnd ? 'end' : 'start',
-        style: `fill:${hl.color || '#ffe066'};font-size:10px`
+        style: `fill:${hl.color || '#ebca73'};font-size:10px`
       }, hl.label));
     }
   }
   for (const vl of opts.vlines || []) {
     if (vl.x < Math.min(xmin, xmax) || vl.x > Math.max(xmin, xmax)) continue;
     const px = sx(vl.x);
-    svg.appendChild(svgEl('line', { x1: px, y1: pad.t, x2: px, y2: pad.t + plotH, stroke: vl.color || '#ff6b9d', 'stroke-width': 1.1, 'stroke-dasharray': vl.dash || '3 4', opacity: 0.75 }));
-    if (vl.label) svg.appendChild(svgEl('text', { x: px + 4, y: pad.t + 10 + (vl.dy || 0), style: `fill:${vl.color || '#ff8fb0'};font-size:10px` }, vl.label));
+    svg.appendChild(svgEl('line', { x1: px, y1: pad.t, x2: px, y2: pad.t + plotH, stroke: vl.color || '#c85241', 'stroke-width': 1.1, 'stroke-dasharray': vl.dash || '3 4', opacity: 0.78 }));
+    if (vl.label) svg.appendChild(svgEl('text', { x: px + 4, y: pad.t + 10 + (vl.dy || 0), style: `fill:${vl.color || '#d67868'};font-size:10px` }, vl.label));
   }
 
   // series
   for (const s of series) {
     const pts = (s.points || []).filter((p) => p && p[0] != null && p[1] != null && Number.isFinite(p[0]) && Number.isFinite(p[1]));
     if (!pts.length) continue;
-    const color = s.color || '#4cc9f0';
+    const color = s.color || '#cca356';
     const coords = pts.map((p) => [sx(p[0]), sy(p[1])]);
     if (s.area && coords.length > 1) {
       const baseY = sy(Math.max(ymin, Math.min(ymax, 0)));
@@ -191,7 +191,7 @@ export function lineChart(opts) {
         const up = i === 0 || pts[i][1] >= pts[i - 1][1];
         svg.appendChild(svgEl('text', {
           x: px, y: py + (up ? -6 : 12), 'text-anchor': i === 0 ? 'start' : i === coords.length - 1 ? 'end' : 'middle',
-          class: 'chart-val', style: `fill:${s.labelColor || '#d8ebff'}`
+          class: 'chart-val', style: `fill:${s.labelColor || '#ece4d2'}`
         }, String(txt)));
       }
     }
@@ -205,7 +205,7 @@ export function lineChart(opts) {
     for (const s of series) {
       if (!s.name) continue;
       const item = el('span');
-      item.appendChild(el('i', { style: `background:${s.fit ? 'transparent' : (s.color || '#4cc9f0')};border:${s.fit ? `1.5px dashed ${s.color || '#ffe066'}` : 'none'}` }));
+      item.appendChild(el('i', { style: `background:${s.fit ? 'transparent' : (s.color || '#cca356')};border:${s.fit ? `1.5px dashed ${s.color || '#ebca73'}` : 'none'}` }));
       item.appendChild(document.createTextNode(s.name));
       lg.appendChild(item);
     }
@@ -224,7 +224,7 @@ export function barList(items, opts = {}) {
     row.appendChild(el('span', { class: 'barlist-label' }, d.label));
     const track = el('span', { class: 'barlist-track' });
     const pct = Math.max(0, Math.min(100, ((d.value || 0) / max) * 100));
-    track.appendChild(el('i', { class: 'barlist-fill', style: `width:${pct.toFixed(2)}%;--bc:${d.color || '#4cc9f0'}` }));
+    track.appendChild(el('i', { class: 'barlist-fill', style: `width:${pct.toFixed(2)}%;--bc:${d.color || '#cca356'}` }));
     row.appendChild(track);
     row.appendChild(el('span', { class: 'barlist-val' }, d.note ? `${fmtVal(d.value)} ${d.note}` : fmtVal(d.value)));
     wrap.appendChild(row);

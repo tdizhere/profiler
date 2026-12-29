@@ -150,9 +150,9 @@ export function createRouteLab({ api, model, onRoute, onOpenBlueprint, onNotice 
     }
     dom.error.hidden = false;
     dom.error.innerHTML = `
-      <div style="font-weight:700;color:#ffd7db;font-family:var(--display);letter-spacing:.04em">${esc(title)}</div>
+      <div style="font-weight:700;color:#f2d1ca;font-family:var(--display);letter-spacing:.04em">${esc(title)}</div>
       <div style="margin-top:4px">${esc(hint)}</div>
-      <div style="margin-top:6px;color:#c99aa2">source: ${esc(srcId)} → ${esc(dstId)} · ${esc(fmtBytes(ctx.bytes))} · flags=${esc(ctx.flags)} · contend=${esc(ctx.contendMilli)} ‰${ctx.us != null ? ` · ${fmtUs(ctx.us)}` : ''}</div>`;
+      <div style="margin-top:6px;color:#c99d94">source: ${esc(srcId)} → ${esc(dstId)} · ${esc(fmtBytes(ctx.bytes))} · flags=${esc(ctx.flags)} · contend=${esc(ctx.contendMilli)} ‰${ctx.us != null ? ` · ${fmtUs(ctx.us)}` : ''}</div>`;
     dom.result.innerHTML = `
       <div class="empty-note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <span class="badge bad">${esc(code)}</span>
